@@ -2,9 +2,9 @@
  "lessons": {
   "cycle": 1,
   "last": {
-   "date": "2026-11-30",
-   "key": "raja:5",
-   "title": "Impulse vs Correction and When a Zone Has Done Its Job"
+   "date": "2026-12-01",
+   "key": "course:5",
+   "title": "Trend vs Momentum"
   },
   "used": [
    "raja:1",
@@ -27,7 +27,8 @@
    "seiden:14",
    "baker:4",
    "zoom:4",
-   "raja:5"
+   "raja:5",
+   "course:5"
   ]
  },
  "sent": {
@@ -51,6 +52,7 @@
   "2026-11-24": "2026-11-24T12:00:38Z",
   "2026-11-25": "2026-11-25T12:00:48Z",
   "2026-11-27": "2026-11-27T12:00:34Z",
-  "2026-11-30": "2026-11-30T12:00:36Z"
+  "2026-11-30": "2026-11-30T12:00:36Z",
+  "2026-12-01": "2026-12-01T12:01:09Z"
  }
 }
