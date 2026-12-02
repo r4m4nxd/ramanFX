@@ -20,6 +20,10 @@ on:
         description: 'Timeframes (MN,W1,D1,H4,H1,M15; empty = all)'
         type: string
         default: ''
+      feed:
+        description: 'oanda (default) or pepperstone: the owner chart feed, written to qa/bars/<SYM>_PEP (give syms and tfs)'
+        type: string
+        default: 'oanda'
 
 permissions:
   contents: write                 # qa/bars on the data branch
@@ -55,7 +59,23 @@ jobs:
             git archive --format=tar FETCH_HEAD -- qa/bars | tar -xf -
           fi
 
+      # The owner's own chart feed (Pepperstone via cTrader): tools/fx_scanner/qa_bars_ct.py -> qa/bars/<SYM>_PEP/<TF>.json
+      - name: Fetch the Pepperstone bars
+        if: ${{ github.event.inputs.feed == 'pepperstone' }}
+        run: |
+          python -m pip install --quiet websocket-client==1.8.0
+          python tools/fx_scanner/qa_bars_ct.py --out qa/bars --syms "${SYMS:-EURUSD}" --tfs "${TFS:-MN,W1,D1}"
+        env:
+          SYMS: ${{ github.event.inputs.syms }}
+          TFS: ${{ github.event.inputs.tfs }}
+          CTRADER_CLIENT_ID: ${{ secrets.CTRADER_CLIENT_ID }}
+          CTRADER_CLIENT_SECRET: ${{ secrets.CTRADER_CLIENT_SECRET }}
+          CTRADER_ACCESS_TOKEN: ${{ secrets.CTRADER_ACCESS_TOKEN }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          FX_FEED: ctrader
+
       - name: Fetch the bars
+        if: ${{ github.event.inputs.feed != 'pepperstone' }}
         run: |
           ARGS=()
           if [ -n "$SYMS" ]; then ARGS+=(--syms "$SYMS"); fi
