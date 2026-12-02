@@ -20,6 +20,7 @@ K = 2.0
 LOOKBACK = 300
 WICK = 2
 TOP_AREA = 2.5        # x ATR: swing peaks this close to the top's level belong to the topping area
+BREAK_TOL = 0.1       # x ATR: a close beyond the line by less than this is a touch, not a break
 MIN_RISE = 1.0        # x ATR between the two pivots
 MIN_SLOPE = 0.015     # x ATR per bar
 MAX_LEGS = 4          # the strong move away: up to this many candles in a row
@@ -93,8 +94,14 @@ def pivots(S, k: float = K, lookback: int = LOOKBACK) -> List[Piv]:
     return out
 
 
+def _past(S, t: 'Line', j: int) -> bool:
+    """A candle that CLOSED beyond the line, by more than BREAK_TOL x ATR (a close a hair over the line is a touch)."""
+    tol = BREAK_TOL * (S.atr(j) or S.atr(1))
+    return (S.C[j] < t.at(j) - tol) if t.dir > 0 else (S.C[j] > t.at(j) + tol)
+
+
 def _broken(S, t: 'Line') -> int:
-    return next((j for j in range(t.b - 1, 0, -1) if ((S.C[j] < t.at(j)) if t.dir > 0 else (S.C[j] > t.at(j)))), -1)
+    return next((j for j in range(t.b - 1, 0, -1) if _past(S, t, j)), -1)
 
 
 def _clean(S, t: 'Line') -> bool:
@@ -102,7 +109,7 @@ def _clean(S, t: 'Line') -> bool:
     ab = max(S.atr(t.b) or S.atr(1), 1e-12)
     if abs(t.pb - t.pa) < MIN_RISE * ab or abs(t.slope()) < MIN_SLOPE * ab:
         return False
-    return not any((S.C[j] < t.at(j)) if t.dir > 0 else (S.C[j] > t.at(j)) for j in range(t.a - 1, t.b, -1))
+    return not any(_past(S, t, j) for j in range(t.a - 1, t.b, -1))
 
 
 def line(S, piv: Sequence[Piv], d: int, start: Optional[int] = None, end: int = 1) -> Optional[Line]:
