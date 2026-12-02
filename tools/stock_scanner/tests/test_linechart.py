@@ -60,6 +60,8 @@ class LineChart(unittest.TestCase):
         self.assertAlmostEqual(dn.pa, 0.72374, places=4)      # the September lower high (the May double top is the top)
         self.assertAlmostEqual(dn.pb, 0.70675, places=4)      # the late-October lower high
         self.assertIsNone(LC.lines(S)[1])
+        up = LC.history(S, LC.pivots(S), 1)                   # the rally before it: its line is kept in the history, broken
+        self.assertTrue(up and not up[0].live)
 
     def test_mirror_gives_the_up_line(self):
         S = series('xauusd_h4', 'H4', flip=True)
