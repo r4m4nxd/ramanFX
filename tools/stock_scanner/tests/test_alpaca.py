@@ -204,7 +204,7 @@ class TestAlpacaPrefetch(AlpacaBase):
         n = fake.n
         self.assertEqual(DATA.alpaca_prefetch(['AAA']), {})
         start2 = q(fake.urls[n])['start'][:10]
-        self.assertGreater(start2, (dt.date.today() - dt.timedelta(days=60)).isoformat())   # an update, not a full fetch
+        self.assertGreater(start2, (dt.date.today() - dt.timedelta(days=DATA.HISTORY_DAYS // 2)).isoformat())   # an update, not a full fetch (the fixture's dates are fixed: no 60-day window)
 
     def test_twenty_years_asked(self):
         self.assertGreaterEqual(DATA.HISTORY_DAYS, 20 * 365)
