@@ -236,27 +236,32 @@ def _arrival_n(S, tf: str, zones, z) -> int:
 
 
 def mt5_view(an: F.FxAnalysis) -> Dict:
-    """What the MT5 BotView draws (owner 2026-11-25: the same picture as the TradingView BotView 1.1): per timeframe
-    the nearest live zones each side of price (not removed, on their own side; `arr` = opposite zones removed when the
-    zone is an ARRIVAL), the live trend lines by the owner's line-chart rule (linechart.py: the lines the new-area alerts use; `fb`: a weekly /
-    monthly side without a line borrows the line of the chart below). Lines: p = price on the newest closed bar of the
-    line's own timeframe (t), s = change per bar, n = bars back to the older anchor."""
+    """What the BotViews draw (owner 2026-12-02), per timeframe:
+      zones  the owner's zones (ownerzones.detect: the whole pause before the move, broken by a wick): the nearest
+             standing ones each side of price; `arr` = opposite zones removed when the zone is an ARRIVAL; `strong` = 1
+             when it is original and its move removed an opposite zone (the indicator can hide the others).
+      lines  the live trend lines by his line-chart rule (linechart.py); p = price on the newest closed bar of the
+             line's own timeframe (t), s = change per bar, n = bars back to the older pivot.
+      fb     a weekly / monthly side without a line of its own: the line read with the pivots of the chart below
+             inside the bigger chart's move (never on H4 / D1)."""
     import linechart as LC
+    import ownerzones as OZ
     nd, px = an.nd, an.price
-    zs, ls, fb, zr = [], [], [], {}
+    zs, ls, fb, zr, pv = [], [], [], {}, {}
     for tf in MT5_TFS:
         r = an.rows.get(tf)
-        if r is None or not r.ok or r.S.n < 8:
+        if r is None or not r.ok or r.S.n < 12:
             continue
         S = r.S
-        zr[tf] = LC.lines(S)
-        live = [z for z in r.zones if not z.removed and z.leg_bar <= an.p['max_zone_age'] and (z.dist < px if z.dir > 0 else z.dist > px)]
+        pv[tf] = LC.pivots(S)
+        zr[tf] = {d: LC.line(S, pv[tf], d) for d in (1, -1)}
+        own = OZ.detect(S)
+        live = [z for z in own if not z.removed and (z.dist < px if z.dir > 0 else z.dist > px)]
         for d in (1, -1):
             for z in sorted((z for z in live if z.dir == d), key=lambda z: abs(px - z.prox))[:MT5_PER_SIDE]:
-                x = an.dna.get(z.zid)
                 zs.append({'tf': tf, 'side': F.SIDE[d], 'proximal': round(z.prox, nd), 'distal': round(z.dist, nd), 'base_start': z.base_start,
-                           'touches': F.tests(an, z, x) if x is not None else int(z.tested), 'arr': _arrival_n(S, tf, r.zones, z),
-                           'gap': abs(px - z.prox)})
+                           'touches': int(z.tested), 'arr': _arrival_n(S, tf, own, z),
+                           'strong': int(OZ.strong(own, z) and LC.original(own, z)), 'gap': abs(px - z.prox)})
     zs.sort(key=lambda z: z.pop('gap'))
 
     def rec(tf, t):
@@ -266,11 +271,14 @@ def mt5_view(an: F.FxAnalysis) -> Dict:
         for d in (1, -1):
             if r[d] is not None and r[d].live:
                 ls.append(rec(tf, r[d]))
-            elif tf in ('W1', 'MN'):                 # owner: on the weekly / monthly he draws the same two pivots as on the chart below
-                lo = MT5_LOWER.get(tf)               # (never on H4 / D1: a borrowed hourly line made no sense there)
-                lt = zr[lo][d] if lo in zr else None
-                if lt is not None and lt.live:
-                    fb.append({**rec(lo, lt), 'on': tf})
+            elif tf in ('W1', 'MN'):
+                for lo in (('D1',) if tf == 'W1' else ('W1', 'D1')):
+                    if lo not in pv:
+                        continue
+                    lt = LC.borrowed(an.rows[tf].S, pv[tf], an.rows[lo].S, pv[lo], d)
+                    if lt is not None and lt.live:
+                        fb.append({**rec(lo, lt), 'on': tf})
+                        break
     return {'zones': zs, 'lines': ls, 'fb': fb}
 
 
@@ -394,7 +402,8 @@ def mt5_export(shards: Dict[str, Dict], out_dir: str) -> None:
         Z;tf;side;proximal;distal;base_start;touches
         L;tf;dir;price_at_t;slope_per_bar;bars_back_to_anchor1;t;touches;crossed
     With the instrument's 'mt5' view (mt5_view: the TradingView BotView's picture) the zones are the nearest live ones
-    per timeframe with an 8th field (opposite zones removed when the zone is an ARRIVAL, else 0), the L lines are the
+    per timeframe with an 8th field (opposite zones removed when the zone is an ARRIVAL, else 0) and a 9th (1 = original
+    and its move removed an opposite zone, 0 = a weaker one the indicator may hide), the L lines are the
     structure-method lines, and a side without a line gets the line of the timeframe below:
         F;tf_shown_on;line_tf;dir;price_at_t;slope_per_bar;bars_back_to_anchor1;t"""
     d = os.path.join(out_dir, 'mt5')
@@ -405,7 +414,7 @@ def mt5_export(shards: Dict[str, Dict], out_dir: str) -> None:
             v = x.get('mt5')
             if v:
                 for z in v.get('zones') or []:
-                    out.append(f"Z;{z['tf']};{z['side']};{z['proximal']};{z['distal']};{z.get('base_start') or ''};{z.get('touches', 0)};{z.get('arr', 0)}")
+                    out.append(f"Z;{z['tf']};{z['side']};{z['proximal']};{z['distal']};{z.get('base_start') or ''};{z.get('touches', 0)};{z.get('arr', 0)};{z.get('strong', 1)}")
                 for t in v.get('lines') or []:
                     out.append(f"L;{t['tf']};{t['dir']};{t['p']};{t['s']:.10f};{t['n']};{t['t']};0;0")
                 for t in v.get('fb') or []:

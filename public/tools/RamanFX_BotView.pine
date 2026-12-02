@@ -1,4 +1,4 @@
-// RamanFX BotView 1.4 for TradingView (Pine Script v6): the same picture as the MT5 BotView, computed on the chart itself
+// RamanFX BotView 1.5 for TradingView (Pine Script v6): the same picture as the MT5 BotView, computed on the chart itself
 // with the bot's own engine (Pine cannot download the bot's files). The zones are the bot's detect() (base of 1-6
 // small candles + a strong move away, removed by a candle CLOSE beyond the far edge), the trend lines are the bot's
 // structure-method lines (the ones its arrival alerts use), and the ARRIVAL tag is the bot's arrival rule (the move
@@ -8,6 +8,9 @@
 //  * The next higher timeframe (15m -> 1h, 1h -> 4h, 4h -> D, D -> W, W -> M): its nearest zone each side (dotted
 //    outline) and its trend lines (gold dotted).
 //  * Trend lines of this timeframe: solid.
+//  * 1.5 ZONES, the owner's own (the bot's ownerzones.py, checked against the zones he drew on AUDUSD and EURUSD):
+//    the whole pause before the move, known as soon as the move closes, ended by the first wick through the far
+//    edge. "strong" = original and its move removed an opposite zone; the other small zones can be hidden.
 //  * 1.4 TREND LINES, the owner's line-chart rule (the bot's linechart.py, checked against his hand-drawn lines on
 //    gold M15 / H4, gold-AUD weekly and AUDUSD daily): swings are read off the CLOSES (the line chart), a swing counts
 //    once price has reversed by 2 x ATR; the pivot is the wick extreme within 2 candles of it. A peak is REAL when
@@ -22,7 +25,7 @@
 // Use a Pepperstone chart for the same candles as the bot; another broker's candles give slightly different zones.
 // Everything is drawn from CLOSED candles only (no repainting); it updates when a candle closes.
 //@version=6
-indicator("RamanFX BotView 1.4", shorttitle = "BotView", overlay = true, max_lines_count = 60, max_labels_count = 60, max_boxes_count = 40)
+indicator("RamanFX BotView 1.5", shorttitle = "BotView", overlay = true, max_lines_count = 60, max_labels_count = 60, max_boxes_count = 40)
 
 G1 = "BotView (the bot's zones and trend lines)"
 InpMaxPerSide = input.int(3, "This timeframe's zones drawn per side (nearest to price)", minval = 1, maxval = 8, group = G1)
@@ -33,8 +36,9 @@ InpSwingAtr   = input.float(2.0, "Line-chart rule: a swing counts after a revers
 InpPivots     = input.bool(true, "Line-chart rule: mark the real peaks / valleys", group = G1)
 InpLtfLines   = input.bool(true, "Weekly and bigger charts: a side with no trend line borrows the one from the chart below (dashed)", group = G1)
 InpLabels     = input.bool(true, "Small text at each zone's right end (timeframe, side, fresh / tested)", group = G1)
-InpArrTag     = input.bool(true, "Mark the ARRIVAL zone (trend line closed through + opposite zone removed)", group = G1)
-InpArrAlert   = input.bool(true, "Alert: a new arrival zone on this chart's timeframe", group = G1)
+InpArrTag     = input.bool(true, "Mark the STRONG zones (original, and their move removed an opposite zone)", group = G1)
+InpWeak       = input.bool(true, "Show this chart's small zones that removed nothing (off = only the strong ones)", group = G1)
+InpArrAlert   = input.bool(false, "Alert (paused in 1.5: the Telegram bot sends the new-area alerts)", group = G1)
 InpMarket     = input.int(0, "Zone settings: 0 = forex / CFDs (the bot's FX scan), 1 = stocks", minval = 0, maxval = 1, group = G1)
 InpDemand     = input.color(color.rgb(46, 139, 87), "Demand", group = G1)
 InpSupply     = input.color(color.rgb(200, 60, 60), "Supply", group = G1)
@@ -1086,6 +1090,149 @@ var array<label> gT = array.new<label>()
 varip string gSeen = "|"
 varip bool gArmed = false
 
+// ---- the owner's zones (the bot's ownerzones.py, learned from the zones he drew on AUDUSD and EURUSD) ----
+//  pause   the candle right before the move away, plus the candles before it that belong to the same pause:
+//          small-bodied ones (not oversized), and big-bodied ones only when small, overlapping the bodies already in
+//          the pause and not the second of two in a row the same way. Each clearly smaller than the move; at most 6.
+//  move    1-4 candles in a row the same way that are not pause candles; strength = their combined range.
+//  edges   near edge on the pause's bodies, far edge on the wicks; at a turn the far edge is the tip of the turn.
+//  known   as soon as the move away has closed.   broken  by the first WICK through the far edge.
+bvAtr(RxSer S, int j) =>
+    float a = rxZvAtr(S, j)
+    a > 0 ? a : rxZvAtr(S, 1)
+bvPause(RxSer S, int j) => rxRng(S, j) > 0 and rxBasing(S, j) and rxRng(S, j) <= 1.3 * bvAtr(S, j)
+bvBodyHi(RxSer S, int j) => math.max(S.o.get(j), S.c.get(j))
+bvBodyLo(RxSer S, int j) => math.min(S.o.get(j), S.c.get(j))
+bvOwnZones(RxSer S) =>
+    array<RxZone> out = array.new<RxZone>()
+    int L = math.min(200, S.n - 9) + 1
+    while L > 1
+        L -= 1
+        int d = rxCdir(S, L)
+        bool go = d != 0 and rxRng(S, L) > 0 and not bvPause(S, L)
+        if go and L + 1 < S.n
+            if rxCdir(S, L + 1) == d and not bvPause(S, L + 1)
+                go := false
+        if go
+            int last = L
+            bool more = true
+            while more and last - 1 >= 1 and L - (last - 1) < 4
+                if rxCdir(S, last - 1) == d and not bvPause(S, last - 1)
+                    last -= 1
+                else
+                    more := false
+            float atr = bvAtr(S, L)
+            int bestEnd = -1
+            int bestK = 0
+            float bestPx = 0.0
+            float bestDs = 0.0
+            int mEnd = L + 1
+            while mEnd > last and bestEnd < 0
+                mEnd -= 1
+                float mh = S.h.get(L)
+                float ml = S.l.get(L)
+                int x = L
+                while x > mEnd
+                    x -= 1
+                    mh := math.max(mh, S.h.get(x))
+                    ml := math.min(ml, S.l.get(x))
+                float lr = mh - ml
+                int k = 0
+                float prox = 0.0
+                float dist = 0.0
+                float bHi = 0.0
+                float bLo = 0.0
+                float wHi = 0.0
+                float wLo = 0.0
+                bool stop = false
+                while not stop and k < 6 and L + 1 + k < S.n
+                    int b = L + 1 + k
+                    if rxRng(S, b) * 1.2 > lr
+                        stop := true
+                    if not stop and k > 0 and not bvPause(S, b)
+                        if rxBasing(S, b) or rxRng(S, b) > 1.0 * atr
+                            stop := true
+                        else if not rxBasing(S, b - 1) and rxCdir(S, b - 1) == rxCdir(S, b)
+                            stop := true
+                        else if bvBodyHi(S, b) < bLo or bvBodyLo(S, b) > bHi
+                            stop := true
+                    if not stop
+                        float nbHi = k == 0 ? bvBodyHi(S, b) : math.max(bHi, bvBodyHi(S, b))
+                        float nbLo = k == 0 ? bvBodyLo(S, b) : math.min(bLo, bvBodyLo(S, b))
+                        float nwHi = k == 0 ? S.h.get(b) : math.max(wHi, S.h.get(b))
+                        float nwLo = k == 0 ? S.l.get(b) : math.min(wLo, S.l.get(b))
+                        float px = d > 0 ? nbHi : nbLo
+                        float ds = d > 0 ? math.min(nwLo, S.l.get(L)) : math.max(nwHi, S.h.get(L))
+                        if math.abs(px - ds) > 1.5 * atr
+                            stop := true
+                        else
+                            bHi := nbHi
+                            bLo := nbLo
+                            wHi := nwHi
+                            wLo := nwLo
+                            prox := px
+                            dist := ds
+                            k += 1
+                if k > 0
+                    bestEnd := mEnd
+                    bestK := k
+                    bestPx := prox
+                    bestDs := dist
+            if bestEnd >= 0
+                float dist2 = bestDs
+                int t = L + bestK + 1
+                if t < S.n
+                    if rxCdir(S, t) == -d
+                        float ext = d > 0 ? S.l.get(t) : S.h.get(t)
+                        bool further = d > 0 ? ext < dist2 : ext > dist2
+                        if further and math.abs(bestPx - ext) <= 1.5 * atr
+                            dist2 := ext
+                int sa = bestEnd - 1
+                bool ok = true
+                if sa >= 1
+                    ok := d > 0 ? S.l.get(sa) > bestPx : S.h.get(sa) < bestPx
+                if ok
+                    int sa1 = math.max(sa, 1)
+                    RxZone z = RxZone.new()
+                    z.dir := d
+                    z.prox := bestPx
+                    z.dist := dist2
+                    z.legBar := L
+                    z.baseN := bestK
+                    z.saBar := sa1
+                    z.baseStart := S.t.get(L + bestK)
+                    z.made := S.t.get(sa1)
+                    z.tLeg := S.t.get(L)
+                    int j = sa1
+                    while j > 1 and not z.removed
+                        j -= 1
+                        bool brk = d > 0 ? S.l.get(j) < dist2 : S.h.get(j) > dist2
+                        if brk
+                            z.removed := true
+                            z.removedBar := j
+                        else if not z.tested
+                            bool tch = d > 0 ? S.l.get(j) <= bestPx : S.h.get(j) >= bestPx
+                            if tch
+                                z.tested := true
+                                z.testedBar := j
+                    out.push(z)
+    out
+// the zone's move away removed an opposite zone (within 8 candles of leaving it)
+bvStrong(array<RxZone> zs, RxZone z) =>
+    bool r = false
+    for y in zs
+        if y.dir == -z.dir and y.removed and y.removedBar >= z.legBar - 8 and y.removedBar <= z.legBar
+            r := true
+    r
+// Raja's ORIGINAL zone: no older zone of its own side, still standing when it formed, behind it
+bvOriginal(array<RxZone> zs, RxZone z) =>
+    bool r = true
+    for y in zs
+        if y.dir == z.dir and y.legBar > z.legBar and not (y.removed and y.removedBar >= z.legBar)
+            if math.min(y.prox, y.dist) <= math.max(z.prox, z.dist) and math.max(y.prox, y.dist) >= math.min(z.prox, z.dist)
+                r := false
+    r
+
 // a live zone the bot would list: not removed, not too old, on its own side of the price
 bvLive(RxZone z, RxParams p, float price) => not z.removed and z.legBar <= p.max_zone_age and (z.dir > 0 ? z.dist < price : z.dist > price)
 // index of the nearest live zone of side d not yet taken (-1 = none)
@@ -1307,7 +1454,7 @@ if chartMin > 0 and chartClosed
     array<RxZone> zs = array.new<RxZone>()
     array<RxArrival> arr = array.new<RxArrival>()
     if S.n - 1 >= 20
-        arr := arrArrivals(S, P0, zs)
+        zs := bvOwnZones(S)
     int cur = -1
     int ai = -1
     while ai < arr.size() - 1
@@ -1330,6 +1477,14 @@ if chartMin > 0 and chartClosed
     string htn = hMin > 0 ? rxTfName(hMin) : ""
     // this timeframe's zones: the nearest InpMaxPerSide each side
     array<bool> used = array.new<bool>(zs.size(), false)
+    array<bool> strongZ = array.new<bool>(zs.size(), false)
+    int zq = -1
+    while zq < zs.size() - 1
+        zq += 1
+        bool sg = bvStrong(zs, zs.get(zq)) and bvOriginal(zs, zs.get(zq))
+        strongZ.set(zq, sg)
+        if not InpWeak and not sg
+            used.set(zq, true)
     for d = -1 to 1 by 2
         int k = 0
         while k < InpMaxPerSide
@@ -1340,10 +1495,10 @@ if chartMin > 0 and chartClosed
             used.set(zi, true)
             RxZone z = zs.get(zi)
             color c = d > 0 ? InpDemand : InpSupply
-            bool isArr = InpArrTag and cur >= 0 and arr.get(cur).zone.baseStart == z.baseStart and arr.get(cur).zone.dir == z.dir
+            bool isArr = InpArrTag and strongZ.get(zi)
             gB.push(box.new(z.baseStart, math.max(z.prox, z.dist), right, math.min(z.prox, z.dist), border_color = c, border_width = isArr ? 2 : 1, border_style = line.style_solid, bgcolor = color.new(c, 82), xloc = xloc.bar_time))
             if InpLabels
-                string txt = tfn + (d > 0 ? " demand" : " supply") + (z.tested ? " tested" : " fresh") + (isArr ? (arr.get(cur).strong ? " · ARRIVAL strong" : " · ARRIVAL") : "")
+                string txt = tfn + (d > 0 ? " demand" : " supply") + (z.tested ? " tested" : " fresh") + (isArr ? " · strong" : "")
                 gT.push(label.new(right, d > 0 ? math.max(z.prox, z.dist) : math.min(z.prox, z.dist), txt, xloc = xloc.bar_time, style = d > 0 ? label.style_label_lower_right : label.style_label_upper_right, color = color.new(color.white, 100), textcolor = c, size = size.small))
     if InpLines and InpRule == 1
         int nl = bvZzDraw(S, InpLineCol, line.style_solid, InpPivots, 0)
@@ -1370,7 +1525,7 @@ if chartMin > 0 and chartClosed
         if H.n - 1 >= 20
             array<RxZone> hz = array.new<RxZone>()
             if H.n > P0.max_base + 4
-                hz := zcDetect(H, P0)
+                hz := bvOwnZones(H)
             array<bool> hu = array.new<bool>(hz.size(), false)
             for d = -1 to 1 by 2
                 int hi_ = bvNearest(hz, hu, P0, close, d)

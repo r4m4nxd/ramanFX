@@ -1,5 +1,6 @@
 """New areas to trade from (owner, FTMO account; rule of 2026-12-02: Kevin's confirmation on Raja's rules). A NEW buy /
 sell area on the 15-minute, hourly, 4-hour, daily, weekly or monthly chart is sent only when ALL of these hold:
+    Zones are the owner's (ownerzones.py: the whole pause before the move, known when the move closes, broken by a wick).
     1. price first TAPPED a bigger area of the same side (gate: it overlaps a standing higher-timeframe zone, TAP_TFS),
        and is not inside a bigger area of the other side;
     2. a STRONG move away (1-4 candles in a row, big bodies, small wicks) closed beyond the trend line against it
@@ -96,12 +97,13 @@ def gate(x: Dict, htf: Sequence[Dict]) -> Optional[Dict]:
 
 
 def htf_of_rows(an) -> List[Dict]:
-    """The standing zones of every timeframe of a scan analysis, for gate()."""
+    """The standing zones (the owner's: ownerzones.detect) of every timeframe of a scan analysis, for gate()."""
+    import ownerzones as OZ
     out = []
     for tf, r in (getattr(an, 'rows', None) or {}).items():
         if r is None or not getattr(r, 'ok', False):
             continue
-        out += [{'tf': tf, 'side': 'demand' if z.dir > 0 else 'supply', 'lo': z.lo, 'hi': z.hi} for z in r.zones if not z.removed]
+        out += [{'tf': tf, 'side': 'demand' if z.dir > 0 else 'supply', 'lo': z.lo, 'hi': z.hi} for z in OZ.detect(r.S) if not z.removed]
     return out
 
 
@@ -234,6 +236,7 @@ def run(res: Dict, prefs: Optional[Dict], send, notify: bool = True, write: bool
         now: Optional[dt.datetime] = None) -> int:
     """The hourly pass: H1 .. MN on the scan's own rows."""
     try:
+        import ownerzones as OZ
         want = ftmo()
         items: List[Dict] = []
         raw = 0
@@ -245,7 +248,7 @@ def run(res: Dict, prefs: Optional[Dict], send, notify: bool = True, write: bool
                 try:
                     r = an.rows.get(tf)
                     if r is not None and getattr(r, 'ok', False):
-                        for x in found(sym, r.S, r.zones, tf, an.nd, an.price):
+                        for x in found(sym, r.S, OZ.detect(r.S), tf, an.nd, an.price):
                             raw += 1
                             g = gate(x, htf)
                             if g is not None:
@@ -271,6 +274,7 @@ def guess_digits(px: float) -> int:
 def scan_m15(bars_of, syms: Sequence[str], digits: Dict[str, int], log=print, budget_s: float = M15_BUDGET_S) -> List[Dict]:
     """The 15-minute pass over `syms` (pure apart from bars_of and the clock)."""
     import arrival as A
+    import ownerzones as OZ
     t0, items, skipped, errors = time.time(), [], [], 0
     for sym in syms:
         if time.time() - t0 > budget_s:
@@ -292,7 +296,7 @@ def scan_m15(bars_of, syms: Sequence[str], digits: Dict[str, int], log=print, bu
         if len(bars) < 60:
             continue
         S = A.series_of(bars, 'M15')
-        zones = Z.detect(S, A.FX_P)
+        zones = OZ.detect(S)
         items += found(sym, S, zones, 'M15', digits.get(sym) or guess_digits(bars[-1].c), bars[-1].c)
     if skipped:
         log(f"fresh areas (15m): no 15-minute bars for {', '.join(skipped)}")

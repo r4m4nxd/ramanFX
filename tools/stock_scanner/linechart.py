@@ -174,6 +174,17 @@ def history(S, piv: Sequence[Piv], d: int) -> List[Line]:
     return out
 
 
+def borrowed(S_hi, piv_hi: Sequence[Piv], S_lo, piv_lo: Sequence[Piv], d: int) -> Optional[Line]:
+    """The line of side d on a bigger chart (weekly / monthly) read with the pivots of the chart below, inside the
+    bigger chart's current move (the owner draws the same two pivots on both). In S_lo's shifts; None when none."""
+    mark = next((p.bar for p in reversed(piv_hi) if p.t == d and p.real), None)
+    if mark is None:
+        return line(S_lo, piv_lo, d)
+    t0 = S_hi.T[mark][:10]
+    start = next((j for j in range(1, S_lo.n) if S_lo.T[j][:10] <= t0), S_lo.n - 1)
+    return line(S_lo, piv_lo, d, start, 1)
+
+
 def lines(S, k: float = K) -> Dict[int, Optional[Line]]:
     """{+1: the up line, -1: the down line} (each live, broken or None)."""
     piv = pivots(S, k)

@@ -1,10 +1,13 @@
 //+------------------------------------------------------------------+
-//| RamanFX_BotView.mq5 v1.03                                        |
+//| RamanFX_BotView.mq5 v1.04                                        |
 //| Draws on MT5 exactly what the Telegram bot draws: the bot's zones |
 //| and live trend lines from its latest hourly scan (Pepperstone     |
 //| prices). Nothing is computed here, so the chart always matches    |
 //| the bot. An Expert Advisor only because MT5 lets only EAs and     |
 //| scripts download (WebRequest); it never trades.                  |
+//| 1.04: the owner's zones (the whole pause before the move, broken  |
+//| by a wick) and an option to hide the small zones that removed     |
+//| nothing (InpWeak).                                                |
 //| 1.03: the same picture as the TradingView BotView 1.1 - nearest   |
 //| live zones per timeframe, ARRIVAL zones marked, structure trend    |
 //| lines, and the line of the timeframe below (dashed) when a         |
@@ -13,12 +16,13 @@
 //| WebRequest for listed URL" and add https://raw.githubusercontent.com |
 //+------------------------------------------------------------------+
 #property copyright "RamanFX"
-#property version   "1.03"
+#property version   "1.04"
 
 input string InpSymbol   = "";     // Bot symbol (empty = this chart's symbol, e.g. XAUUSD, US500, Soybeans)
 input bool   InpHtf      = true;   // Also the next higher timeframe: nearest zone each side (outline) + its lines (gold dotted)
 input bool   InpLabels   = true;   // Small text at each zone's right end (TF, side, fresh / tested)
 input int    InpMaxPerSide = 3;    // This timeframe's zones drawn per side (nearest to price)
+input bool   InpWeak     = true;   // Show this timeframe's small zones that removed nothing (off = only the original ones that removed an opposite zone)
 input int    InpRefreshMin = 5;    // Download the bot's scan every N minutes
 
 #define PFX  "RFXBV_"
@@ -136,6 +140,7 @@ void Draw()
       double pr = StringToDouble(f[3]), ds = StringToDouble(f[4]);
       if(f[1] == tf)
         {
+         if(!InpWeak && ArraySize(f) >= 9 && f[8] == "0") continue;      // 1.04: a weaker zone, hidden on request
          if(dem ? cntD >= InpMaxPerSide : cntS >= InpMaxPerSide) continue;
          if(dem) cntD++; else cntS++;
          string nm = PFX + "z" + IntegerToString(i);
