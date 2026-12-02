@@ -1,10 +1,12 @@
 //+------------------------------------------------------------------+
-//| RamanFX_BotView.mq5 v1.04                                        |
+//| RamanFX_BotView.mq5 v1.05                                        |
 //| Draws on MT5 exactly what the Telegram bot draws: the bot's zones |
 //| and live trend lines from its latest hourly scan (Pepperstone     |
 //| prices). Nothing is computed here, so the chart always matches    |
 //| the bot. An Expert Advisor only because MT5 lets only EAs and     |
 //| scripts download (WebRequest); it never trades.                  |
+//| 1.05: the trend lines of every bigger timeframe on the chart      |
+//| (green up, red down), the next smaller one dashed.                |
 //| 1.04: the owner's zones (the whole pause before the move, broken  |
 //| by a wick) and an option to hide the small zones that removed     |
 //| nothing (InpWeak).                                                |
@@ -16,12 +18,13 @@
 //| WebRequest for listed URL" and add https://raw.githubusercontent.com |
 //+------------------------------------------------------------------+
 #property copyright "RamanFX"
-#property version   "1.04"
+#property version   "1.05"
 
 input string InpSymbol   = "";     // Bot symbol (empty = this chart's symbol, e.g. XAUUSD, US500, Soybeans)
-input bool   InpHtf      = true;   // Also the next higher timeframe: nearest zone each side (outline) + its lines (gold dotted)
+input bool   InpHtf      = true;   // Also the bigger timeframes: the next one's nearest zone each side (outline) + every bigger one's trend lines
 input bool   InpLabels   = true;   // Small text at each zone's right end (TF, side, fresh / tested)
 input int    InpMaxPerSide = 3;    // This timeframe's zones drawn per side (nearest to price)
+input bool   InpLower    = true;   // Also the trend line of the next smaller timeframe (dashed)
 input bool   InpWeak     = true;   // Show this timeframe's small zones that removed nothing (off = only the original ones that removed an opposite zone)
 input int    InpRefreshMin = 5;    // Download the bot's scan every N minutes
 
@@ -40,6 +43,7 @@ string TfOf(ENUM_TIMEFRAMES p)
    if(s >= PeriodSeconds(PERIOD_H4)) return "H4";
    return "H1";
   }
+int    TfRank(string tf) { return tf == "H1" ? 1 : tf == "H4" ? 2 : tf == "D1" ? 3 : tf == "W1" ? 4 : tf == "MN" ? 5 : 0; }
 string HtfOf(string tf) { return tf == "H1" ? "H4" : tf == "H4" ? "D1" : tf == "D1" ? "W1" : tf == "W1" ? "MN" : ""; }
 ENUM_TIMEFRAMES PeriodOf(string tf) { return tf == "H1" ? PERIOD_H1 : tf == "H4" ? PERIOD_H4 : tf == "D1" ? PERIOD_D1 : tf == "W1" ? PERIOD_W1 : PERIOD_MN1; }
 datetime T(string s) { StringReplace(s, "-", "."); StringReplace(s, "T", " "); return StringToTime(s); }
@@ -173,18 +177,31 @@ void Draw()
       ObjectSetString(0, nm, OBJPROP_TOOLTIP, htf + " " + f[2] + " " + f[3] + "-" + f[4]);
       if(InpLabels) Label(nm + "t", right, dem ? MathMax(pr, ds) : MathMin(pr, ds), htf + " " + f[2], txtC, dem ? ANCHOR_RIGHT_LOWER : ANCHOR_RIGHT_UPPER);
      }
-   // live lines only (the bot does not draw crossed ones): this TF solid, the HTF gold dotted
+   // 1.05: the trend lines of this timeframe AND of every bigger one (the owner keeps the weekly and monthly lines on
+   // his daily chart), green up / red down; the line of the next smaller timeframe dashed. A bigger chart's line is
+   // either its own (L) or the one read with a smaller chart's pivots inside its move (F): each line is drawn once.
+   color upC = gDark ? C'102,187,106' : C'46,125,50', dnC = gDark ? C'239,83,80' : C'198,40,40';
+   string seen = "|";
+   int myRank = TfRank(tf);
    for(int i = 0; i < n; i++)
      {
       if(StringSplit(rows[i], ';', f) < 9 || f[0] != "L" || f[8] == "1") continue;   // L;tf;dir;p;s;n;t;touches;crossed
-      if(f[1] == tf) Line(PFX + "l" + IntegerToString(i), tf, StringToDouble(f[3]), StringToDouble(f[4]), (int)StringToInteger(f[5]), f[6], lineC, STYLE_SOLID);
-      else if(htf != "" && f[1] == htf) Line(PFX + "l" + IntegerToString(i), htf, StringToDouble(f[3]), StringToDouble(f[4]), (int)StringToInteger(f[5]), f[6], gold, STYLE_DOT);
+      int rk = TfRank(f[1]);
+      if(rk < myRank - (InpLower ? 1 : 0) || (!InpHtf && rk > myRank)) continue;
+      string key = f[1] + f[2] + "|";
+      if(StringFind(seen, "|" + key) >= 0) continue;
+      seen += key;
+      Line(PFX + "l" + IntegerToString(i), f[1], StringToDouble(f[3]), StringToDouble(f[4]), (int)StringToInteger(f[5]), f[6], StringToInteger(f[2]) > 0 ? upC : dnC, rk < myRank ? STYLE_DASH : STYLE_SOLID);
      }
-   // 1.03: a side with no line on this timeframe: the line of the timeframe below, dashed (F;shown_on;line_tf;dir;p;s;n;t)
    for(int i = 0; i < n; i++)
      {
-      if(StringSplit(rows[i], ';', f) < 8 || f[0] != "F" || f[1] != tf) continue;
-      Line(PFX + "f" + IntegerToString(i), f[2], StringToDouble(f[4]), StringToDouble(f[5]), (int)StringToInteger(f[6]), f[7], lineC, STYLE_DASH);
+      if(StringSplit(rows[i], ';', f) < 8 || f[0] != "F") continue;                  // F;shown_on;line_tf;dir;p;s;n;t
+      int rk = TfRank(f[1]);
+      if(rk < myRank || (!InpHtf && rk > myRank)) continue;
+      string key = f[2] + f[3] + "|";
+      if(StringFind(seen, "|" + key) >= 0) continue;
+      seen += key;
+      Line(PFX + "f" + IntegerToString(i), f[2], StringToDouble(f[4]), StringToDouble(f[5]), (int)StringToInteger(f[6]), f[7], StringToInteger(f[3]) > 0 ? upC : dnC, STYLE_SOLID);
      }
    // when the scan was made
    string g[];

@@ -1,4 +1,4 @@
-// RamanFX BotView 1.5 for TradingView (Pine Script v6): the same picture as the MT5 BotView, computed on the chart itself
+// RamanFX BotView 1.7 for TradingView (Pine Script v6): the same picture as the MT5 BotView, computed on the chart itself
 // with the bot's own engine (Pine cannot download the bot's files). The zones are the bot's detect() (base of 1-6
 // small candles + a strong move away, removed by a candle CLOSE beyond the far edge), the trend lines are the bot's
 // structure-method lines (the ones its arrival alerts use), and the ARRIVAL tag is the bot's arrival rule (the move
@@ -8,6 +8,11 @@
 //  * The next higher timeframe (15m -> 1h, 1h -> 4h, 4h -> D, D -> W, W -> M): its nearest zone each side (dotted
 //    outline) and its trend lines (gold dotted).
 //  * Trend lines of this timeframe: solid.
+//  * 1.7: the trend lines of the two bigger timeframes on every chart (weekly + monthly on the daily, daily + weekly on
+//    the 4-hour ...): the bigger chart's own line, or - when its candles merge the pivots - the line read with the
+//    smaller chart's pivots inside the bigger chart's move. Also the line of the timeframe below, dashed.
+//  * 1.6: a candle right after the move that dips back into a zone is a first test, not a reason to drop the zone
+//    (the weekly EURUSD demand); trend lines green (up) / red (down). Checked on Pepperstone candles.
 //  * 1.5 ZONES, the owner's own (the bot's ownerzones.py, checked against the zones he drew on AUDUSD and EURUSD):
 //    the whole pause before the move, known as soon as the move closes, ended by the first wick through the far
 //    edge. "strong" = original and its move removed an opposite zone; the other small zones can be hidden.
@@ -25,7 +30,7 @@
 // Use a Pepperstone chart for the same candles as the bot; another broker's candles give slightly different zones.
 // Everything is drawn from CLOSED candles only (no repainting); it updates when a candle closes.
 //@version=6
-indicator("RamanFX BotView 1.5", shorttitle = "BotView", overlay = true, max_lines_count = 60, max_labels_count = 60, max_boxes_count = 40)
+indicator("RamanFX BotView 1.7", shorttitle = "BotView", overlay = true, max_lines_count = 60, max_labels_count = 60, max_boxes_count = 40)
 
 G1 = "BotView (the bot's zones and trend lines)"
 InpMaxPerSide = input.int(3, "This timeframe's zones drawn per side (nearest to price)", minval = 1, maxval = 8, group = G1)
@@ -34,7 +39,7 @@ InpLines      = input.bool(true, "Trend lines", group = G1)
 InpRule       = input.int(1, "Trend line rule: 1 = line-chart swings (new, under test), 0 = the bot's current lines", minval = 0, maxval = 1, group = G1)
 InpSwingAtr   = input.float(2.0, "Line-chart rule: a swing counts after a reversal of this many ATR", minval = 0.5, step = 0.25, group = G1)
 InpPivots     = input.bool(true, "Line-chart rule: mark the real peaks / valleys", group = G1)
-InpLtfLines   = input.bool(true, "Weekly and bigger charts: a side with no trend line borrows the one from the chart below (dashed)", group = G1)
+InpLtfLines   = input.bool(true, "Also the trend line of the timeframe below (dashed)", group = G1)
 InpLabels     = input.bool(true, "Small text at each zone's right end (timeframe, side, fresh / tested)", group = G1)
 InpArrTag     = input.bool(true, "Mark the STRONG zones (original, and their move removed an opposite zone)", group = G1)
 InpWeak       = input.bool(true, "Show this chart's small zones that removed nothing (off = only the strong ones)", group = G1)
@@ -1015,6 +1020,8 @@ f_apack() =>
         out.concat(bc)
     out
 hp = request.security(syminfo.tickerid, tvTf(hMin), f_apack(), lookahead = barmerge.lookahead_on)
+h2Min = rxHigherTf(hMin)
+hp2 = request.security(syminfo.tickerid, tvTf(h2Min), f_apack(), lookahead = barmerge.lookahead_on)
 // the timeframe below (its closed candles, for the fallback trend lines)
 bvLowerTf(int m) => m == RX_Q ? 43200 : m == 43200 ? 10080 : m == 10080 ? 1440 : m == 1440 ? 240 : m == 240 ? 60 : m == 60 ? 15 : 0
 lMin = bvLowerTf(chartMin)
@@ -1096,7 +1103,8 @@ varip bool gArmed = false
 //          the pause and not the second of two in a row the same way. Each clearly smaller than the move; at most 6.
 //  move    1-4 candles in a row the same way that are not pause candles; strength = their combined range.
 //  edges   near edge on the pause's bodies, far edge on the wicks; at a turn the far edge is the tip of the turn.
-//  known   as soon as the move away has closed.   broken  by the first WICK through the far edge.
+//  known   as soon as the move away has closed (the next candle may already test it).
+//  broken  by the first WICK through the far edge.
 bvAtr(RxSer S, int j) =>
     float a = rxZvAtr(S, j)
     a > 0 ? a : rxZvAtr(S, 1)
@@ -1189,8 +1197,6 @@ bvOwnZones(RxSer S) =>
                             dist2 := ext
                 int sa = bestEnd - 1
                 bool ok = true
-                if sa >= 1
-                    ok := d > 0 ? S.l.get(sa) > bestPx : S.h.get(sa) < bestPx
                 if ok
                     int sa1 = math.max(sa, 1)
                     RxZone z = RxZone.new()
@@ -1203,7 +1209,7 @@ bvOwnZones(RxSer S) =>
                     z.baseStart := S.t.get(L + bestK)
                     z.made := S.t.get(sa1)
                     z.tLeg := S.t.get(L)
-                    int j = sa1
+                    int j = sa + 1
                     while j > 1 and not z.removed
                         j -= 1
                         bool brk = d > 0 ? S.l.get(j) < dist2 : S.h.get(j) > dist2
@@ -1359,17 +1365,20 @@ bvMk(RxSer S, int a, float pa, int b, float pb, int d, float mom) =>
 //  2. pivot 1 = the first swing peak after the top (a later, higher one below the top replaces it); pivot 2 = the next
 //     lower REAL peak. The line is KEPT until a candle closes beyond it; later, smaller peaks do not move it.
 //  3. only one lower peak yet, and it is real: the MOMENTUM line from the top to that peak (mom = 1).
-bvZzLine(RxSer S, array<ZzPiv> piv, int d) =>
+bvZzLine(RxSer S, array<ZzPiv> piv, int d, int start0) =>
     array<float> live = array.new<float>()
     array<float> last = array.new<float>()
     int m = piv.size()
     int start = math.min(S.n - 1, 300)
     int i = m
-    while i > 0
-        i -= 1
-        if piv.get(i).t == d and piv.get(i).real
-            start := piv.get(i).bar
-            break
+    if start0 > 0
+        start := math.min(start0, S.n - 1)
+    else
+        while i > 0
+            i -= 1
+            if piv.get(i).t == d and piv.get(i).real
+                start := piv.get(i).bar
+                break
     if start > 2
         int top = start - 1
         int j = start
@@ -1432,19 +1441,69 @@ bvZzDraw(RxSer S, color c, string st, bool marks, int skipMask) =>
                 gT.push(label.new(S.t.get(p.bar), p.p, "", xloc = xloc.bar_time, yloc = yloc.price, style = p.t < 0 ? label.style_triangleup : label.style_triangledown, color = color.rgb(217, 119, 6), size = size.tiny, tooltip = p.t < 0 ? "real valley: the rise after it closed above the peak before it" : "real peak: the fall after it closed below the valley before it"))
     for d = -1 to 1 by 2
         int bit = d > 0 ? 1 : 2
-        array<float> ln = bvZzLine(S, piv, d)
+        array<float> ln = bvZzLine(S, piv, d, -1)
         if ln.size() == 6 and skipMask != bit and skipMask != 3
             int la = int(ln.get(0))
             int lb = int(ln.get(2))
             int brk = int(ln.get(4))
-            bool mom = ln.get(5) > 0
             if brk < 0
                 mask += bit
-                gL.push(line.new(S.t.get(la), ln.get(1), S.t.get(lb), ln.get(3), xloc = xloc.bar_time, extend = extend.right, color = mom ? color.rgb(229, 57, 53) : c, style = st, width = 1))
+                gL.push(line.new(S.t.get(la), ln.get(1), S.t.get(lb), ln.get(3), xloc = xloc.bar_time, extend = extend.right, color = c == InpLineCol ? (d > 0 ? color.rgb(67, 160, 71) : color.rgb(229, 57, 53)) : c, style = st, width = 1))
             else
                 float sl = (ln.get(3) - ln.get(1)) / (la - lb)
                 gL.push(line.new(S.t.get(la), ln.get(1), S.t.get(brk), ln.get(3) + sl * (lb - brk), xloc = xloc.bar_time, color = color.gray, style = line.style_dotted, width = 1))
     mask
+
+// one line [a, pa, b, pb, brokenAt, mom] of series S: live = solid to the right (green up / red down), broken = grey
+// dotted up to the candle that closed beyond it
+bvPut(RxSer S, array<float> ln, int d, string st) =>
+    if ln.size() == 6
+        int la = int(ln.get(0))
+        int lb = int(ln.get(2))
+        int brk = int(ln.get(4))
+        if brk < 0
+            gL.push(line.new(S.t.get(la), ln.get(1), S.t.get(lb), ln.get(3), xloc = xloc.bar_time, extend = extend.right, color = d > 0 ? color.rgb(67, 160, 71) : color.rgb(229, 57, 53), style = st, width = 1))
+        else
+            float sl = (ln.get(3) - ln.get(1)) / (la - lb)
+            gL.push(line.new(S.t.get(la), ln.get(1), S.t.get(brk), ln.get(3) + sl * (lb - brk), xloc = xloc.bar_time, color = color.gray, style = line.style_dotted, width = 1))
+    true
+// where the bigger chart's current move starts, as a shift of the smaller series S (-1: the bigger chart has no real
+// pivot to start from): the bigger chart's lines are read with the smaller chart's pivots inside its own move
+bvScopeStart(RxSer S, RxSer H, array<ZzPiv> hpiv, int d) =>
+    int mark = -1
+    int i = hpiv.size()
+    while i > 0
+        i -= 1
+        if hpiv.get(i).t == d and hpiv.get(i).real
+            mark := hpiv.get(i).bar
+            break
+    int start = -1
+    if mark >= 0
+        int t0 = H.t.get(mark)
+        start := S.n - 1
+        int j = 0
+        while j < S.n - 1
+            j += 1
+            if S.t.get(j) <= t0
+                start := j
+                break
+    start
+// the lines of a bigger chart H on this chart: its own line when it has one, else the line read with the pivots of
+// the smaller series S inside H's move (the owner draws the same two pivots on both charts)
+bvHtfLines(RxSer S, array<ZzPiv> spiv, RxSer H, array<ZzPiv> hpiv) =>
+    for d = -1 to 1 by 2
+        bool done = false
+        array<float> hl = bvZzLine(H, hpiv, d, -1)
+        if hl.size() == 6 and hl.get(4) < 0
+            bvPut(H, hl, d, line.style_solid)
+            done := true
+        int st0 = bvScopeStart(S, H, hpiv, d)
+        if not done and st0 > 0
+            array<float> bl = bvZzLine(S, spiv, d, st0)
+            if bl.size() == 6 and bl.get(4) < 0
+                bvPut(S, bl, d, line.style_solid)
+                done := true
+    true
 
 bool acNew = false
 bool chartClosed = barstate.isconfirmed and (barstate.islastconfirmedhistory or barstate.isrealtime)
@@ -1502,9 +1561,9 @@ if chartMin > 0 and chartClosed
                 gT.push(label.new(right, d > 0 ? math.max(z.prox, z.dist) : math.min(z.prox, z.dist), txt, xloc = xloc.bar_time, style = d > 0 ? label.style_label_lower_right : label.style_label_upper_right, color = color.new(color.white, 100), textcolor = c, size = size.small))
     if InpLines and InpRule == 1
         int nl = bvZzDraw(S, InpLineCol, line.style_solid, InpPivots, 0)
-        // weekly and bigger charts: a side without a line shows the line of the chart below (the same two pivots)
-        if InpLtfLines and lMin > 0 and chartMin >= 10080 and qT.size() > 40 and nl != 3
-            bvZzDraw(serOf(lMin, qT, qO, qH, qL, qC, 0.0), InpLineCol, line.style_dashed, false, nl)
+        // the trend line of the chart below (dashed): the owner keeps the 4-hour line on his daily chart
+        if InpLtfLines and lMin > 0 and qT.size() > 40
+            bvZzDraw(serOf(lMin, qT, qO, qH, qL, qC, 0.0), InpLineCol, line.style_dashed, false, 0)
     if InpLines and InpRule == 0
         ZvResult zr = zvLines(S)
         if zr.hasUp
@@ -1535,8 +1594,33 @@ if chartMin > 0 and chartClosed
                     gB.push(box.new(z.baseStart, math.max(z.prox, z.dist), right, math.min(z.prox, z.dist), border_color = c, border_width = 1, border_style = line.style_dotted, bgcolor = color.new(c, 100), xloc = xloc.bar_time))
                     if InpLabels
                         gT.push(label.new(right, d > 0 ? math.max(z.prox, z.dist) : math.min(z.prox, z.dist), htn + (d > 0 ? " demand" : " supply"), xloc = xloc.bar_time, style = d > 0 ? label.style_label_lower_right : label.style_label_upper_right, color = color.new(color.white, 100), textcolor = InpGold, size = size.small))
+            // 1.7: the trend lines of the two bigger charts on this chart (weekly + monthly on the daily, and so on)
             if InpLines and InpRule == 1
-                bvZzDraw(H, InpGold, line.style_dotted, false, 0)
+                array<ZzPiv> spiv = bvZz(S, InpSwingAtr)
+                array<ZzPiv> hpiv = bvZz(H, InpSwingAtr)
+                bvHtfLines(S, spiv, H, hpiv)
+                if h2Min > 0
+                    RxSer H2 = htfSer(hp2, h2Min, close, true)
+                    if H2.n - 1 >= 20
+                        array<ZzPiv> h2piv = bvZz(H2, InpSwingAtr)
+                        for d = -1 to 1 by 2
+                            bool done = false
+                            array<float> l2 = bvZzLine(H2, h2piv, d, -1)
+                            if l2.size() == 6 and l2.get(4) < 0
+                                bvPut(H2, l2, d, line.style_solid)
+                                done := true
+                            int s1 = bvScopeStart(H, H2, h2piv, d)
+                            if not done and s1 > 0
+                                array<float> b1 = bvZzLine(H, hpiv, d, s1)
+                                if b1.size() == 6 and b1.get(4) < 0
+                                    bvPut(H, b1, d, line.style_solid)
+                                    done := true
+                            int s2 = bvScopeStart(S, H2, h2piv, d)
+                            if not done and s2 > 0
+                                array<float> b2 = bvZzLine(S, spiv, d, s2)
+                                if b2.size() == 6 and b2.get(4) < 0
+                                    bvPut(S, b2, d, line.style_solid)
+                                    done := true
             if InpLines and InpRule == 0
                 ZvResult hr = zvLines(H)
                 if hr.hasUp

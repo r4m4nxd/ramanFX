@@ -39,8 +39,8 @@ const pineSteps = (name: string, preset = true) => [
 export const TOOLS: Tool[] = [
   // ─── MT5 ────────────────────────────────────────────────────────────
   {
-    id: 'botview5', platform: 'mt5', name: 'BotView', version: '1.04', kind: 'Expert Advisor',
-    purpose: 'Draws on MT5 exactly what the Telegram bot draws: its zones (this timeframe + the next higher one) and its live trend lines, from the bot\'s hourly scan on Pepperstone prices. Nothing is computed on the chart, so it always matches the bot. 1.04: the owner\'s zones (the whole pause before the move, ended by a wick through the far edge) and an option to hide the small zones that removed nothing. 1.03: the same picture as the TradingView BotView 1.1 (nearest live zones, ARRIVAL zones marked, structure trend lines, the line of the timeframe below when a timeframe has none).',
+    id: 'botview5', platform: 'mt5', name: 'BotView', version: '1.05', kind: 'Expert Advisor',
+    purpose: 'Draws on MT5 exactly what the Telegram bot draws: its zones (this timeframe + the next higher one) and its live trend lines, from the bot\'s hourly scan on Pepperstone prices. Nothing is computed on the chart, so it always matches the bot. 1.05: the trend lines of every bigger timeframe on the chart (green up, red down). 1.04: the owner\'s zones (the whole pause before the move, ended by a wick through the far edge) and an option to hide the small zones that removed nothing. 1.03: the same picture as the TradingView BotView 1.1 (nearest live zones, ARRIVAL zones marked, structure trend lines, the line of the timeframe below when a timeframe has none).',
     files: [{ file: 'RamanFX_BotView.mq5' }],
     install: [
       'MT5: File → Open Data Folder → MQL5 → Experts (an Expert Advisor: only EAs may download; it never trades).',
@@ -240,8 +240,8 @@ export const TOOLS: Tool[] = [
     guide: { to: '/bot-guide?t=vision', label: 'ZoneVision guide' },
   },
   {
-    id: 'botviewtv', platform: 'tv', name: 'BotView', version: '1.5', kind: 'Indicator',
-    purpose: "The MT5 BotView for TradingView: the bot's own zones and trend lines, computed on the chart with the bot's engine. Nearest zones each side (fresh / tested), the next higher timeframe's nearest zone and lines, the ARRIVAL zone marked, one alert for a new arrival. 1.5: the owner's zones (the whole pause before the move, ended by a wick) with an option to hide the small ones that removed nothing. 1.4: trend lines by the owner's line-chart rule (the bot's own) - the top is never a pivot, the line joins the first lower peak and the next lower real one and is kept until a candle closes beyond it; one lower peak only = the red momentum line.",
+    id: 'botviewtv', platform: 'tv', name: 'BotView', version: '1.7', kind: 'Indicator',
+    purpose: "The MT5 BotView for TradingView: the bot's own zones and trend lines, computed on the chart with the bot's engine. Nearest zones each side (fresh / tested), the next higher timeframe's nearest zone and lines, the ARRIVAL zone marked, one alert for a new arrival. 1.7: the trend lines of the two bigger timeframes on every chart. 1.5: the owner's zones (the whole pause before the move, ended by a wick) with an option to hide the small ones that removed nothing. 1.4: trend lines by the owner's line-chart rule (the bot's own) - the top is never a pivot, the line joins the first lower peak and the next lower real one and is kept until a candle closes beyond it; one lower peak only = the red momentum line.",
     files: [{ file: 'RamanFX_BotView.pine' }],
     install: [
       ...pineSteps('BotView', false),

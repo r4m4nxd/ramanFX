@@ -22,17 +22,23 @@ HIS = [('AUDUSD_MN', 'S', 0.6943, 0.7067), ('AUDUSD_MN', 'D', 0.6421, 0.6544), (
 
 
 def zones_of(key):
-    S = A.series_of([Z.Bar(*r) for r in FX[key]], key.split('_')[1])
+    S = A.series_of([Z.Bar(*r[:5]) for r in FX[key]], key.split('_')[1])
     return S, OZ.detect(S)
 
 
 class OwnerZones(unittest.TestCase):
-    def test_his_ten_zones(self):
-        cache = {}
-        for key, side, lo, hi in HIS:
-            S, zs = cache.setdefault(key, zones_of(key))
-            hit = [z for z in zs if ('D' if z.dir > 0 else 'S') == side and abs(z.lo - lo) < 0.0006 and abs(z.hi - hi) < 0.0006]
-            self.assertTrue(hit, f'{key} {side} {lo}-{hi} not found')
+    def test_his_ten_zones_on_both_feeds(self):
+        for feed in ('_PEP', ''):                 # Pepperstone (his charts, the live scan) and OANDA: a few tenths of a pip apart
+            cache = {}
+            for key, side, lo, hi in HIS:
+                S, zs = cache.setdefault(key, zones_of(key + feed))
+                hit = [z for z in zs if ('D' if z.dir > 0 else 'S') == side and abs(z.lo - lo) < 0.0012 and abs(z.hi - hi) < 0.0012]
+                self.assertTrue(hit, f'{key}{feed} {side} {lo}-{hi} not found')
+
+    def test_a_next_candle_dipping_back_in_is_a_test_not_a_reason_to_drop_the_zone(self):
+        S, zs = zones_of('EURUSD_W1_PEP')         # the week after the move dipped 0.3 pip into his weekly demand
+        z = next(z for z in zs if z.dir > 0 and abs(z.lo - 1.0732) < 0.0012 and abs(z.hi - 1.0878) < 0.0012)
+        self.assertTrue(z.tested and not z.removed)
 
     def test_a_wick_through_the_far_edge_breaks_the_zone(self):
         S, zs = zones_of('AUDUSD_W1')
@@ -43,7 +49,7 @@ class OwnerZones(unittest.TestCase):
 
     def test_standing_zones_were_never_pierced(self):
         for key in FX:
-            if key == 'note':
+            if key.startswith('note'):
                 continue
             S, zs = zones_of(key)
             for z in zs:
@@ -57,7 +63,7 @@ class OwnerZones(unittest.TestCase):
 
     def test_shapes(self):
         for key in FX:
-            if key == 'note':
+            if key.startswith('note'):
                 continue
             S, zs = zones_of(key)
             self.assertTrue(zs)

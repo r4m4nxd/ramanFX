@@ -10,7 +10,7 @@ base of small-bodied candles only, broken by a close) drew thin strips where he 
     edges   the near edge on the pause's BODIES, the far edge on the WICKS (the pause + the first move candle). At a
             turn (the candle before the pause moved INTO the zone) the far edge is that candle's wick when it is the
             extreme. The zone may be at most MAX_H ATR tall.
-    known   as soon as the move away has closed (no extra candle).
+    known   as soon as the move away has closed (no extra candle; the next candle may already test it).
     broken  by the first WICK through the far edge (the box ends there); tested = price came back to the near edge.
 
 Returns zones.Zone objects (oldest first), so the arrival / line code reads them like the older detector's. Pure.
@@ -85,14 +85,13 @@ def detect(S, lookback: int = LOOKBACK) -> List[Z.Zone]:
             ext = S.L[t] if d > 0 else S.H[t]
             if ((ext < dist) if d > 0 else (ext > dist)) and abs(prox - ext) <= MAX_H * atr:
                 dist = ext
-        sa = end - 1                                            # the zone exists once the move away has closed
-        if sa >= 1 and ((d > 0 and S.L[sa] <= prox) or (d < 0 and S.H[sa] >= prox)):
-            continue
+        sa = end - 1                                            # the zone exists once the move away has closed; a next candle
+                                                                # that dips back into it is a first test, not a reason to drop it
         z = Z.Zone(tf=S.tf, dir=d, prox=prox, dist=dist, leg_bar=L, base_n=k, sa_bar=max(sa, 1),
                    leg_ratio=lr / (max(S.rng(x) for x in range(L + 1, L + k + 1)) or lr or 1.0),   # flat candles: no division by zero
                    cont=(S.cdir(L + 1 + k) == d) if L + 1 + k < S.n else False, gap=0.0, leg2=end < L,
                    base_start=S.T[L + k], made=S.T[max(sa, 1)])
-        for j in range(max(sa, 1) - 1, 0, -1):
+        for j in range(sa, 0, -1):
             if (S.L[j] < dist) if d > 0 else (S.H[j] > dist):   # a WICK through the far edge breaks the zone
                 z.removed, z.removed_bar = True, j
                 break
