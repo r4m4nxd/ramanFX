@@ -1,10 +1,12 @@
 //+------------------------------------------------------------------+
-//| RamanFX_BotView.mq5 v1.05                                        |
+//| RamanFX_BotView.mq5 v1.06                                        |
 //| Draws on MT5 exactly what the Telegram bot draws: the bot's zones |
 //| and live trend lines from its latest hourly scan (Pepperstone     |
 //| prices). Nothing is computed here, so the chart always matches    |
 //| the bot. An Expert Advisor only because MT5 lets only EAs and     |
 //| scripts download (WebRequest); it never trades.                  |
+//| 1.06: broken trend lines stay on the chart, dotted, ending at the |
+//| candle that closed beyond them.                                   |
 //| 1.05: the trend lines of every bigger timeframe on the chart      |
 //| (green up, red down), the next smaller one dashed.                |
 //| 1.04: the owner's zones (the whole pause before the move, broken  |
@@ -18,12 +20,13 @@
 //| WebRequest for listed URL" and add https://raw.githubusercontent.com |
 //+------------------------------------------------------------------+
 #property copyright "RamanFX"
-#property version   "1.05"
+#property version   "1.06"
 
 input string InpSymbol   = "";     // Bot symbol (empty = this chart's symbol, e.g. XAUUSD, US500, Soybeans)
 input bool   InpHtf      = true;   // Also the bigger timeframes: the next one's nearest zone each side (outline) + every bigger one's trend lines
 input bool   InpLabels   = true;   // Small text at each zone's right end (TF, side, fresh / tested)
 input int    InpMaxPerSide = 3;    // This timeframe's zones drawn per side (nearest to price)
+input bool   InpBroken   = true;   // Broken trend lines of this timeframe (dotted): a candle closed beyond them
 input bool   InpLower    = true;   // Also the trend line of the next smaller timeframe (dashed)
 input bool   InpWeak     = true;   // Show this timeframe's small zones that removed nothing (off = only the original ones that removed an opposite zone)
 input int    InpRefreshMin = 5;    // Download the bot's scan every N minutes
@@ -104,20 +107,29 @@ void Label(string nm, datetime t, double p, string txt, color c, int anchor)
   }
 
 // a bot line of timeframe tf: price p on the bar at time t, slope s per tf bar, first anchor n tf bars before t
-void Line(string nm, string tf, double p, double s, int n, string t, color c, int style)
+// endT (1.06, a broken line): the time of the candle that closed beyond it; the line ends there instead of running on
+void Line(string nm, string tf, double p, double s, int n, string t, color c, int style, string endT = "")
   {
    ENUM_TIMEFRAMES pr = PeriodOf(tf);
    int k = iBarShift(_Symbol, pr, TB(t, tf), false);
    if(k < 0 || k + n >= iBars(_Symbol, pr)) return;
    datetime t1 = iTime(_Symbol, pr, k + n), t2 = iTime(_Symbol, pr, k);
-   ObjectCreate(0, nm, OBJ_TREND, 0, t1, p - s * n, t2, p);
+   double p2 = p;
+   if(endT != "")
+     {
+      int kb = iBarShift(_Symbol, pr, TB(endT, tf), false);
+      if(kb < k || kb >= k + n) return;
+      t2 = iTime(_Symbol, pr, kb);
+      p2 = p - s * (kb - k);
+     }
+   ObjectCreate(0, nm, OBJ_TREND, 0, t1, p - s * n, t2, p2);
    ObjectSetInteger(0, nm, OBJPROP_COLOR, c);
    ObjectSetInteger(0, nm, OBJPROP_STYLE, style);
    ObjectSetInteger(0, nm, OBJPROP_WIDTH, 1);
-   ObjectSetInteger(0, nm, OBJPROP_RAY_RIGHT, true);
+   ObjectSetInteger(0, nm, OBJPROP_RAY_RIGHT, endT == "");
    ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
    ObjectSetInteger(0, nm, OBJPROP_HIDDEN, true);
-   ObjectSetString(0, nm, OBJPROP_TOOLTIP, tf + (s > 0 ? " up" : " down") + " trend line (bot)");
+   ObjectSetString(0, nm, OBJPROP_TOOLTIP, tf + (s > 0 ? " up" : " down") + (endT == "" ? " trend line (bot)" : " trend line, broken: a candle closed beyond it"));
   }
 
 void Draw()
@@ -185,9 +197,16 @@ void Draw()
    int myRank = TfRank(tf);
    for(int i = 0; i < n; i++)
      {
-      if(StringSplit(rows[i], ';', f) < 9 || f[0] != "L" || f[8] == "1") continue;   // L;tf;dir;p;s;n;t;touches;crossed
+      if(StringSplit(rows[i], ';', f) < 9 || f[0] != "L") continue;                  // L;tf;dir;p;s;n;t;touches;crossed[;broken_at]
       int rk = TfRank(f[1]);
       if(rk < myRank - (InpLower ? 1 : 0) || (!InpHtf && rk > myRank)) continue;
+      if(f[8] == "1")
+        {
+         // 1.06: a BROKEN line (a candle closed beyond it): dotted, ending at that candle; this timeframe only
+         if(!InpBroken || ArraySize(f) < 10 || rk != myRank) continue;
+         Line(PFX + "x" + IntegerToString(i), f[1], StringToDouble(f[3]), StringToDouble(f[4]), (int)StringToInteger(f[5]), f[6], StringToInteger(f[2]) > 0 ? upC : dnC, STYLE_DOT, f[9]);
+         continue;
+        }
       string key = f[1] + f[2] + "|";
       if(StringFind(seen, "|" + key) >= 0) continue;
       seen += key;

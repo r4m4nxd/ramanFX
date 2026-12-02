@@ -240,8 +240,9 @@ def mt5_view(an: F.FxAnalysis) -> Dict:
       zones  the owner's zones (ownerzones.detect: the whole pause before the move, broken by a wick): the nearest
              standing ones each side of price; `arr` = opposite zones removed when the zone is an ARRIVAL; `strong` = 1
              when it is original and its move removed an opposite zone (the indicator can hide the others).
-      lines  the live trend lines by his line-chart rule (linechart.py); p = price on the newest closed bar of the
-             line's own timeframe (t), s = change per bar, n = bars back to the older pivot.
+      lines  the trend lines by his line-chart rule (linechart.py): the live ones, and the broken ones of the current
+             move and the move before (x = 1, xt = the candle that closed beyond it); p = price on the newest closed
+             bar of the line's own timeframe (t), s = change per bar, n = bars back to the older pivot.
       fb     a weekly / monthly side without a line of its own: the line read with the pivots of the chart below
              inside the bigger chart's move (never on H4 / D1)."""
     import linechart as LC
@@ -268,7 +269,11 @@ def mt5_view(an: F.FxAnalysis) -> Dict:
         S = an.rows[tf].S
         return {'tf': tf, 'dir': t.dir, 'p': round(t.at(1), nd), 's': round(t.slope(), nd + 3), 'n': t.a - 1, 't': S.T[1]}
     for tf, r in zr.items():
+        S = an.rows[tf].S
         for d in (1, -1):
+            for t in LC.history(S, pv[tf], d):            # broken lines stay on the chart (dotted): the first sign of a reversal
+                if not t.live:
+                    ls.append({**rec(tf, t), 'x': 1, 'xt': S.T[t.broken_at]})
             if r[d] is not None and r[d].live:
                 ls.append(rec(tf, r[d]))
             elif tf in ('W1', 'MN'):
@@ -413,7 +418,8 @@ def mt5_export(shards: Dict[str, Dict], out_dir: str) -> None:
     With the instrument's 'mt5' view (mt5_view: the TradingView BotView's picture) the zones are the nearest live ones
     per timeframe with an 8th field (opposite zones removed when the zone is an ARRIVAL, else 0) and a 9th (1 = original
     and its move removed an opposite zone, 0 = a weaker one the indicator may hide), the L lines are the
-    structure-method lines, and a side without a line gets the line of the timeframe below:
+    line-chart lines (a broken one: crossed = 1 and a 10th field, the time of the candle that closed beyond it), and a
+    weekly / monthly side without a line gets the line of the timeframe below:
         F;tf_shown_on;line_tf;dir;price_at_t;slope_per_bar;bars_back_to_anchor1;t"""
     d = os.path.join(out_dir, 'mt5')
     os.makedirs(d, exist_ok=True)
@@ -425,7 +431,7 @@ def mt5_export(shards: Dict[str, Dict], out_dir: str) -> None:
                 for z in v.get('zones') or []:
                     out.append(f"Z;{z['tf']};{z['side']};{z['proximal']};{z['distal']};{z.get('base_start') or ''};{z.get('touches', 0)};{z.get('arr', 0)};{z.get('strong', 1)}")
                 for t in v.get('lines') or []:
-                    out.append(f"L;{t['tf']};{t['dir']};{t['p']};{t['s']:.10f};{t['n']};{t['t']};0;0")
+                    out.append(f"L;{t['tf']};{t['dir']};{t['p']};{t['s']:.10f};{t['n']};{t['t']};0;{t.get('x', 0)}" + (f";{t['xt']}" if t.get('x') else ''))
                 for t in v.get('fb') or []:
                     out.append(f"F;{t['on']};{t['tf']};{t['dir']};{t['p']};{t['s']:.10f};{t['n']};{t['t']}")
             else:

@@ -1,4 +1,4 @@
-// RamanFX BotView 1.7 for TradingView (Pine Script v6): the same picture as the MT5 BotView, computed on the chart itself
+// RamanFX BotView 1.8 for TradingView (Pine Script v6): the same picture as the MT5 BotView, computed on the chart itself
 // with the bot's own engine (Pine cannot download the bot's files). The zones are the bot's detect() (base of 1-6
 // small candles + a strong move away, removed by a candle CLOSE beyond the far edge), the trend lines are the bot's
 // structure-method lines (the ones its arrival alerts use), and the ARRIVAL tag is the bot's arrival rule (the move
@@ -8,6 +8,8 @@
 //  * The next higher timeframe (15m -> 1h, 1h -> 4h, 4h -> D, D -> W, W -> M): its nearest zone each side (dotted
 //    outline) and its trend lines (gold dotted).
 //  * Trend lines of this timeframe: solid.
+//  * 1.8: BROKEN trend lines stay on the chart, dotted in their colour and ending at the candle that closed beyond
+//    them (the first sign of a reversal): the line of the current move once broken, and the line of the move before.
 //  * 1.7: the trend lines of the two bigger timeframes on every chart (weekly + monthly on the daily, daily + weekly on
 //    the 4-hour ...): the bigger chart's own line, or - when its candles merge the pivots - the line read with the
 //    smaller chart's pivots inside the bigger chart's move. Also the line of the timeframe below, dashed.
@@ -30,7 +32,7 @@
 // Use a Pepperstone chart for the same candles as the bot; another broker's candles give slightly different zones.
 // Everything is drawn from CLOSED candles only (no repainting); it updates when a candle closes.
 //@version=6
-indicator("RamanFX BotView 1.7", shorttitle = "BotView", overlay = true, max_lines_count = 60, max_labels_count = 60, max_boxes_count = 40)
+indicator("RamanFX BotView 1.8", shorttitle = "BotView", overlay = true, max_lines_count = 80, max_labels_count = 60, max_boxes_count = 40)
 
 G1 = "BotView (the bot's zones and trend lines)"
 InpMaxPerSide = input.int(3, "This timeframe's zones drawn per side (nearest to price)", minval = 1, maxval = 8, group = G1)
@@ -39,6 +41,7 @@ InpLines      = input.bool(true, "Trend lines", group = G1)
 InpRule       = input.int(1, "Trend line rule: 1 = line-chart swings (new, under test), 0 = the bot's current lines", minval = 0, maxval = 1, group = G1)
 InpSwingAtr   = input.float(2.0, "Line-chart rule: a swing counts after a reversal of this many ATR", minval = 0.5, step = 0.25, group = G1)
 InpPivots     = input.bool(true, "Line-chart rule: mark the real peaks / valleys", group = G1)
+InpBroken     = input.bool(true, "Broken trend lines (dotted): the line of the move before, closed through by a candle", group = G1)
 InpLtfLines   = input.bool(true, "Also the trend line of the timeframe below (dashed)", group = G1)
 InpLabels     = input.bool(true, "Small text at each zone's right end (timeframe, side, fresh / tested)", group = G1)
 InpArrTag     = input.bool(true, "Mark the STRONG zones (original, and their move removed an opposite zone)", group = G1)
@@ -1365,7 +1368,7 @@ bvMk(RxSer S, int a, float pa, int b, float pb, int d, float mom) =>
 //  2. pivot 1 = the first swing peak after the top (a later, higher one below the top replaces it); pivot 2 = the next
 //     lower REAL peak. The line is KEPT until a candle closes beyond it; later, smaller peaks do not move it.
 //  3. only one lower peak yet, and it is real: the MOMENTUM line from the top to that peak (mom = 1).
-bvZzLine(RxSer S, array<ZzPiv> piv, int d, int start0) =>
+bvZzLine(RxSer S, array<ZzPiv> piv, int d, int start0, int end0) =>
     array<float> live = array.new<float>()
     array<float> last = array.new<float>()
     int m = piv.size()
@@ -1379,10 +1382,11 @@ bvZzLine(RxSer S, array<ZzPiv> piv, int d, int start0) =>
             if piv.get(i).t == d and piv.get(i).real
                 start := piv.get(i).bar
                 break
-    if start > 2
+    int end1 = math.max(end0, 1)
+    if start - end1 >= 3
         int top = start - 1
         int j = start
-        while j > 1
+        while j > end1
             j -= 1
             bool further = d < 0 ? S.h.get(j) > S.h.get(top) : S.l.get(j) < S.l.get(top)
             if further
@@ -1397,7 +1401,7 @@ bvZzLine(RxSer S, array<ZzPiv> piv, int d, int start0) =>
         while i < m - 1
             i += 1
             ZzPiv p = piv.get(i)
-            if p.t == -d and p.bar <= top
+            if p.t == -d and p.bar <= top and p.bar >= end1
                 bool atTop = d < 0 ? p.p >= topP - tol : p.p <= topP + tol
                 if atTop
                     p1 := -1
@@ -1427,8 +1431,22 @@ bvZzLine(RxSer S, array<ZzPiv> piv, int d, int start0) =>
                 live := bvMk(S, top, topP, q.bar, q.p, d, 1.0)
     array<float> res = live.size() == 6 ? live : last
     res
-// draw the lines of a series with the line-chart rule (sides in skipMask are left out: 1 = up, 2 = down); returns
-// the mask of the sides that have a live line
+// one line [a, pa, b, pb, brokenAt, mom] of series S: live = to the right (green up / red down), broken = dotted in
+// the same colour, ending at the candle that closed beyond it (a broken line is the first sign of a reversal)
+bvPut(RxSer S, array<float> ln, int d, string st) =>
+    if ln.size() == 6
+        int la = int(ln.get(0))
+        int lb = int(ln.get(2))
+        int brk = int(ln.get(4))
+        if brk < 0
+            gL.push(line.new(S.t.get(la), ln.get(1), S.t.get(lb), ln.get(3), xloc = xloc.bar_time, extend = extend.right, color = d > 0 ? color.rgb(67, 160, 71) : color.rgb(229, 57, 53), style = st, width = 1))
+        else
+            float sl = (ln.get(3) - ln.get(1)) / (la - lb)
+            gL.push(line.new(S.t.get(la), ln.get(1), S.t.get(brk), ln.get(3) + sl * (lb - brk), xloc = xloc.bar_time, color = d > 0 ? color.new(color.rgb(67, 160, 71), 25) : color.new(color.rgb(229, 57, 53), 25), style = line.style_dotted, width = 1))
+    true
+// draw the lines of a series with the line-chart rule: per side the line of the current move (live, or dotted once a
+// candle closed beyond it) and the line of the move before it (normally broken: dotted). Sides in skipMask are left
+// out (1 = up, 2 = down); returns the mask of the sides that have a live line.
 bvZzDraw(RxSer S, color c, string st, bool marks, int skipMask) =>
     int mask = 0
     array<ZzPiv> piv = bvZz(S, InpSwingAtr)
@@ -1441,32 +1459,32 @@ bvZzDraw(RxSer S, color c, string st, bool marks, int skipMask) =>
                 gT.push(label.new(S.t.get(p.bar), p.p, "", xloc = xloc.bar_time, yloc = yloc.price, style = p.t < 0 ? label.style_triangleup : label.style_triangledown, color = color.rgb(217, 119, 6), size = size.tiny, tooltip = p.t < 0 ? "real valley: the rise after it closed above the peak before it" : "real peak: the fall after it closed below the valley before it"))
     for d = -1 to 1 by 2
         int bit = d > 0 ? 1 : 2
-        array<float> ln = bvZzLine(S, piv, d, -1)
-        if ln.size() == 6 and skipMask != bit and skipMask != 3
-            int la = int(ln.get(0))
-            int lb = int(ln.get(2))
-            int brk = int(ln.get(4))
-            if brk < 0
-                mask += bit
-                gL.push(line.new(S.t.get(la), ln.get(1), S.t.get(lb), ln.get(3), xloc = xloc.bar_time, extend = extend.right, color = c == InpLineCol ? (d > 0 ? color.rgb(67, 160, 71) : color.rgb(229, 57, 53)) : c, style = st, width = 1))
-            else
-                float sl = (ln.get(3) - ln.get(1)) / (la - lb)
-                gL.push(line.new(S.t.get(la), ln.get(1), S.t.get(brk), ln.get(3) + sl * (lb - brk), xloc = xloc.bar_time, color = color.gray, style = line.style_dotted, width = 1))
+        if skipMask != bit and skipMask != 3
+            array<float> ln = bvZzLine(S, piv, d, -1, 1)
+            if ln.size() == 6
+                if ln.get(4) < 0
+                    mask += bit
+                bvPut(S, ln, d, st)
+            // the move before this one: between the two last real valleys (down lines) / peaks (up lines)
+            int m1 = -1
+            int m2 = -1
+            int q = piv.size()
+            while q > 0 and m2 < 0
+                q -= 1
+                if piv.get(q).t == d and piv.get(q).real
+                    if m1 < 0
+                        m1 := piv.get(q).bar
+                    else
+                        m2 := piv.get(q).bar
+            if InpBroken and m2 > 0
+                array<float> old = bvZzLine(S, piv, d, m2, m1)
+                if old.size() == 6
+                    bool same = false
+                    if ln.size() == 6
+                        same := old.get(0) == ln.get(0) and old.get(2) == ln.get(2)
+                    if not same
+                        bvPut(S, old, d, st)
     mask
-
-// one line [a, pa, b, pb, brokenAt, mom] of series S: live = solid to the right (green up / red down), broken = grey
-// dotted up to the candle that closed beyond it
-bvPut(RxSer S, array<float> ln, int d, string st) =>
-    if ln.size() == 6
-        int la = int(ln.get(0))
-        int lb = int(ln.get(2))
-        int brk = int(ln.get(4))
-        if brk < 0
-            gL.push(line.new(S.t.get(la), ln.get(1), S.t.get(lb), ln.get(3), xloc = xloc.bar_time, extend = extend.right, color = d > 0 ? color.rgb(67, 160, 71) : color.rgb(229, 57, 53), style = st, width = 1))
-        else
-            float sl = (ln.get(3) - ln.get(1)) / (la - lb)
-            gL.push(line.new(S.t.get(la), ln.get(1), S.t.get(brk), ln.get(3) + sl * (lb - brk), xloc = xloc.bar_time, color = color.gray, style = line.style_dotted, width = 1))
-    true
 // where the bigger chart's current move starts, as a shift of the smaller series S (-1: the bigger chart has no real
 // pivot to start from): the bigger chart's lines are read with the smaller chart's pivots inside its own move
 bvScopeStart(RxSer S, RxSer H, array<ZzPiv> hpiv, int d) =>
@@ -1493,13 +1511,13 @@ bvScopeStart(RxSer S, RxSer H, array<ZzPiv> hpiv, int d) =>
 bvHtfLines(RxSer S, array<ZzPiv> spiv, RxSer H, array<ZzPiv> hpiv) =>
     for d = -1 to 1 by 2
         bool done = false
-        array<float> hl = bvZzLine(H, hpiv, d, -1)
+        array<float> hl = bvZzLine(H, hpiv, d, -1, 1)
         if hl.size() == 6 and hl.get(4) < 0
             bvPut(H, hl, d, line.style_solid)
             done := true
         int st0 = bvScopeStart(S, H, hpiv, d)
         if not done and st0 > 0
-            array<float> bl = bvZzLine(S, spiv, d, st0)
+            array<float> bl = bvZzLine(S, spiv, d, st0, 1)
             if bl.size() == 6 and bl.get(4) < 0
                 bvPut(S, bl, d, line.style_solid)
                 done := true
@@ -1605,19 +1623,19 @@ if chartMin > 0 and chartClosed
                         array<ZzPiv> h2piv = bvZz(H2, InpSwingAtr)
                         for d = -1 to 1 by 2
                             bool done = false
-                            array<float> l2 = bvZzLine(H2, h2piv, d, -1)
+                            array<float> l2 = bvZzLine(H2, h2piv, d, -1, 1)
                             if l2.size() == 6 and l2.get(4) < 0
                                 bvPut(H2, l2, d, line.style_solid)
                                 done := true
                             int s1 = bvScopeStart(H, H2, h2piv, d)
                             if not done and s1 > 0
-                                array<float> b1 = bvZzLine(H, hpiv, d, s1)
+                                array<float> b1 = bvZzLine(H, hpiv, d, s1, 1)
                                 if b1.size() == 6 and b1.get(4) < 0
                                     bvPut(H, b1, d, line.style_solid)
                                     done := true
                             int s2 = bvScopeStart(S, H2, h2piv, d)
                             if not done and s2 > 0
-                                array<float> b2 = bvZzLine(S, spiv, d, s2)
+                                array<float> b2 = bvZzLine(S, spiv, d, s2, 1)
                                 if b2.size() == 6 and b2.get(4) < 0
                                     bvPut(S, b2, d, line.style_solid)
                                     done := true
