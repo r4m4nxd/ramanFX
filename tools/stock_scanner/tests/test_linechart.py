@@ -31,6 +31,7 @@ class LineChart(unittest.TestCase):
         self.assertTrue(dn.live)
         self.assertAlmostEqual(dn.pa, 4148.45, places=1)      # the peak the drop started from
         self.assertAlmostEqual(dn.pb, 3689.78, places=1)      # the last pullback peak (not the small bump at 4,067)
+        self.assertTrue(dn.mom)                               # one lower peak so far: his 'momentum line', top -> that peak
         self.assertIsNone(L[1])                               # a downtrend: no real valley, no up line
 
     def test_gold_aud_weekly_skips_the_spike_top(self):
@@ -50,8 +51,15 @@ class LineChart(unittest.TestCase):
         self.assertAlmostEqual(dn.pa, 3678.21, places=1)      # the lower peak after the spike
         self.assertAlmostEqual(dn.pb, 3646.65, places=1)      # the next real lower peak
         self.assertGreaterEqual(sum(1 for p in piv if p.t > 0 and p.real and p.bar < dn.b), 3)   # later, smaller peaks do not move it
-        up = LC.line(S, piv, 1)
-        self.assertTrue(up is not None and not up.live)       # the up line of the rally: broken by the drop
+        self.assertFalse(dn.mom)                              # two lower peaks: a trend line, the top is not a pivot
+
+    def test_audusd_daily_double_top_is_the_top(self):
+        S = series('audusd_d1', 'D1')
+        dn = LC.lines(S)[-1]
+        self.assertTrue(dn is not None and dn.live and not dn.mom)
+        self.assertAlmostEqual(dn.pa, 0.72374, places=4)      # the September lower high (the May double top is the top)
+        self.assertAlmostEqual(dn.pb, 0.70675, places=4)      # the late-October lower high
+        self.assertIsNone(LC.lines(S)[1])
 
     def test_mirror_gives_the_up_line(self):
         S = series('xauusd_h4', 'H4', flip=True)
@@ -66,6 +74,7 @@ class LineChart(unittest.TestCase):
         self.assertTrue(all(a.t == -b.t for a, b in zip(piv, piv[1:])))
         t = LC.line(S, piv, -1)
         self.assertFalse(any(S.C[j] > t.at(j) for j in range(t.a - 1, 0, -1) if j != t.b))
+        self.assertGreater(t.at(1), S.C[1])
 
     def test_strong_move_and_original(self):
         from types import SimpleNamespace as NS

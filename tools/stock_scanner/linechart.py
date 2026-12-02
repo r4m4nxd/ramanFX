@@ -6,9 +6,9 @@ AUD weekly). The same rule as the TradingView BotView 1.2 (public/tools/RamanFX_
     real peak   the fall that follows it CLOSES below the valley before it (a new low) before the next peak forms; real
                 valley mirrored. (A spike top whose fall holds above the last valley is not a pivot: the lower peak
                 after it, whose fall does break down, is.)
-    line        built forward in time, as a trader keeps it: the first two real peaks in a row, the newer one lower,
-                no candle close beyond the line between them, not near-level; KEPT until a candle closes beyond it (later, smaller
-                peaks do not move it); after a break both pivots of the next line must come after the break
+    line        see line(): the top of the move is never a pivot; the trend line joins the first lower peak after it
+                and the next lower real one, and is KEPT until a candle closes beyond it; with only one lower peak
+                yet it is the momentum line from the top to that peak.
 
 Index convention as zones.Series: shift 0 = the phantom bar, 1 = the newest closed bar, larger = older. Pure.
 """
@@ -20,6 +20,7 @@ from typing import Dict, List, Optional, Sequence
 K = 2.0
 LOOKBACK = 300
 WICK = 2
+TOP_TOL = 0.25        # x ATR: a peak this close to the top's level is the top itself, not a pivot
 MIN_RISE = 1.0        # x ATR between the two pivots
 MIN_SLOPE = 0.015     # x ATR per bar
 MAX_LEGS = 4          # the strong move away: up to this many candles in a row
@@ -45,6 +46,7 @@ class Line:
     pa: float
     pb: float
     broken_at: int = -1
+    mom: bool = False  # a momentum line (the top -> the first lower peak): only one lower peak exists yet
 
     def slope(self) -> float: return (self.pb - self.pa) / max(1, self.a - self.b)
     def at(self, j: float) -> float: return self.pb + self.slope() * (self.b - j)
@@ -96,34 +98,63 @@ def _broken(S, t: 'Line') -> int:
     return next((j for j in range(t.b - 1, 0, -1) if ((S.C[j] < t.at(j)) if t.dir > 0 else (S.C[j] > t.at(j)))), -1)
 
 
+def _clean(S, t: 'Line') -> bool:
+    """No candle CLOSE beyond the line between its two pivots, and not near-level (such a line never breaks)."""
+    ab = max(S.atr(t.b) or S.atr(1), 1e-12)
+    if abs(t.pb - t.pa) < MIN_RISE * ab or abs(t.slope()) < MIN_SLOPE * ab:
+        return False
+    return not any((S.C[j] < t.at(j)) if t.dir > 0 else (S.C[j] > t.at(j)) for j in range(t.a - 1, t.b, -1))
+
+
 def line(S, piv: Sequence[Piv], d: int) -> Optional[Line]:
-    """The line of side d (+1 under the valleys, -1 over the peaks), built forward in time as a trader keeps it: the
-    first two real peaks in a row with the newer one lower (valleys: higher) and no candle close beyond the line between
-    them; KEPT until a candle closes beyond it (later, smaller peaks do not move it); after a break the next line needs
-    two real peaks that both come after the break. Live, or the last broken one (broken_at), or None."""
+    """The line of side d (-1 the down line over the peaks; +1 the up line, mirrored), as the owner draws it:
+      1. the move starts at the last REAL valley; the TOP is the highest wick since then (any candle). The top (and a
+         peak within TOP_TOL x ATR of its level: a double top) is never a pivot of the trend line.
+      2. pivot 1 = the first swing peak after the top (a later, higher one below the top replaces it); pivot 2 = the
+         next lower peak that is real. The TREND line joins them and is KEPT until a candle closes beyond it (later,
+         smaller peaks do not move it; after a break the next lower real peak is tried from pivot 1 again).
+      3. only one lower peak so far, and it is real: the MOMENTUM line, from the top to that peak (mom = True).
+    Live, or the last broken one (broken_at), or None."""
+    start = next((p.bar for p in reversed(piv) if p.t == d and p.real), min(S.n - 1, LOOKBACK))
+    if start <= 2:
+        return None
+    X = S.H if d < 0 else S.L
+    top = start - 1
+    for j in range(start - 1, 0, -1):
+        if (X[j] > X[top]) if d < 0 else (X[j] < X[top]):
+            top = j
+    beyond = lambda a, b: (a >= b) if d < 0 else (a <= b)          # noqa: E731  (a at / beyond b, away from the trend)
     live: Optional[Line] = None
     last: Optional[Line] = None
-    prev: Optional[Piv] = None
-    bound = S.n                                   # pivots must be newer than this shift (the last break)
-    for p in piv:                                 # oldest first
-        if p.t != -d or not p.real:
+    p1: Optional[Piv] = None
+    tol = TOP_TOL * (S.atr(top) or S.atr(1))
+    for p in piv:                                                  # oldest first
+        if p.t != -d or p.bar > top:
+            continue
+        if beyond(p.p, X[top] + (tol if d > 0 else -tol)):         # at the top's level (a double top): the top again
+            p1 = None
             continue
         if live is not None:
-            if live.broken_at > 0 and live.broken_at > p.bar:      # it broke before this pivot formed: start over
-                last, live, prev, bound = live, None, None, live.broken_at
+            if live.broken_at > 0 and live.broken_at > p.bar:      # it broke before this peak formed
+                last, live = live, None
             else:
-                continue                                           # the line stands: this pivot does not move it
-        if p.bar >= bound:
+                continue                                           # the line stands: this peak does not move it
+        if p1 is None or beyond(p.p, p1.p):
+            p1 = p
             continue
-        if prev is not None and (p.p > prev.p if d > 0 else p.p < prev.p):
-            t = Line(d, prev.bar, p.bar, prev.p, p.p)
-            ab = max(S.atr(p.bar) or S.atr(1), 1e-12)
-            flat = abs(t.pb - t.pa) < MIN_RISE * ab or abs(t.slope()) < MIN_SLOPE * ab     # a near-level line never breaks
-            if not flat and not any((S.C[j] < t.at(j)) if d > 0 else (S.C[j] > t.at(j)) for j in range(prev.bar - 1, p.bar, -1)):
+        if p.real:
+            t = Line(d, p1.bar, p.bar, p1.p, p.p)
+            if _clean(S, t):
                 t.broken_at = _broken(S, t)
                 live = t
-        prev = p
-    return live if live is not None else last
+    if live is not None:
+        return live
+    if last is None and p1 is not None and p1.real and top > p1.bar:
+        t = Line(d, top, p1.bar, X[top], p1.p, mom=True)
+        if _clean(S, t):
+            t.broken_at = _broken(S, t)
+            return t
+    return last
 
 
 def lines(S, k: float = K) -> Dict[int, Optional[Line]]:

@@ -238,8 +238,8 @@ def _arrival_n(S, tf: str, zones, z) -> int:
 def mt5_view(an: F.FxAnalysis) -> Dict:
     """What the MT5 BotView draws (owner 2026-11-25: the same picture as the TradingView BotView 1.1): per timeframe
     the nearest live zones each side of price (not removed, on their own side; `arr` = opposite zones removed when the
-    zone is an ARRIVAL), the live trend lines by the owner's line-chart rule (linechart.py: the lines the new-area alerts use; `fb` stays
-    empty). Lines: p = price on the newest closed bar of the
+    zone is an ARRIVAL), the live trend lines by the owner's line-chart rule (linechart.py: the lines the new-area alerts use; `fb`: a weekly /
+    monthly side without a line borrows the line of the chart below). Lines: p = price on the newest closed bar of the
     line's own timeframe (t), s = change per bar, n = bars back to the older anchor."""
     import linechart as LC
     nd, px = an.nd, an.price
@@ -264,8 +264,13 @@ def mt5_view(an: F.FxAnalysis) -> Dict:
         return {'tf': tf, 'dir': t.dir, 'p': round(t.at(1), nd), 's': round(t.slope(), nd + 3), 'n': t.a - 1, 't': S.T[1]}
     for tf, r in zr.items():
         for d in (1, -1):
-            if r[d] is not None and r[d].live:       # owner 2026-11-25: no borrowed lower-TF line (it made no sense on H4)
+            if r[d] is not None and r[d].live:
                 ls.append(rec(tf, r[d]))
+            elif tf in ('W1', 'MN'):                 # owner: on the weekly / monthly he draws the same two pivots as on the chart below
+                lo = MT5_LOWER.get(tf)               # (never on H4 / D1: a borrowed hourly line made no sense there)
+                lt = zr[lo][d] if lo in zr else None
+                if lt is not None and lt.live:
+                    fb.append({**rec(lo, lt), 'on': tf})
     return {'zones': zs, 'lines': ls, 'fb': fb}
 
 
