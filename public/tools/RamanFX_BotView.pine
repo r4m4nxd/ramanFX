@@ -1465,25 +1465,24 @@ bvZzDraw(RxSer S, color c, string st, bool marks, int skipMask) =>
                 if ln.get(4) < 0
                     mask += bit
                 bvPut(S, ln, d, st)
-            // the move before this one: between the two last real valleys (down lines) / peaks (up lines)
-            int m1 = -1
-            int m2 = -1
-            int q = piv.size()
-            while q > 0 and m2 < 0
-                q -= 1
-                if piv.get(q).t == d and piv.get(q).real
-                    if m1 < 0
-                        m1 := piv.get(q).bar
-                    else
-                        m2 := piv.get(q).bar
-            if InpBroken and m2 > 0
-                array<float> old = bvZzLine(S, piv, d, m2, m1)
-                if old.size() == 6
-                    bool same = false
-                    if ln.size() == 6
-                        same := old.get(0) == ln.get(0) and old.get(2) == ln.get(2)
-                    if not same
-                        bvPut(S, old, d, st)
+            // the 3 moves before this one, each between two real valleys (down lines) / peaks (up lines) in a row
+            if InpBroken
+                array<int> marks = array.new<int>()
+                int q = piv.size()
+                while q > 0 and marks.size() < 4
+                    q -= 1
+                    if piv.get(q).t == d and piv.get(q).real
+                        marks.push(piv.get(q).bar)
+                int k = 0
+                while k < marks.size() - 1
+                    array<float> old = bvZzLine(S, piv, d, marks.get(k + 1), marks.get(k))
+                    k += 1
+                    if old.size() == 6
+                        bool same = false
+                        if ln.size() == 6
+                            same := old.get(0) == ln.get(0) and old.get(2) == ln.get(2)
+                        if not same
+                            bvPut(S, old, d, st)
     mask
 // where the bigger chart's current move starts, as a shift of the smaller series S (-1: the bigger chart has no real
 // pivot to start from): the bigger chart's lines are read with the smaller chart's pivots inside its own move

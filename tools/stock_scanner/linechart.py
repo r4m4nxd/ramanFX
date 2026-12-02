@@ -26,6 +26,7 @@ MIN_SLOPE = 0.015     # x ATR per bar
 MAX_LEGS = 4          # the strong move away: up to this many candles in a row
 STRONG_BODY = 0.6     # ... each with a body of at least this share of its range (big body, small wicks)
 MIN_MOVE = 1.0        # ... and the whole move at least this many ATR
+HISTORY = 3           # earlier moves whose (broken) line stays on the chart
 KEEP = 360            # bars kept before a zone's move away when the line is read as of that moment
 
 
@@ -159,17 +160,20 @@ def line(S, piv: Sequence[Piv], d: int, start: Optional[int] = None, end: int = 
     return live if live is not None else last
 
 
-def history(S, piv: Sequence[Piv], d: int) -> List[Line]:
-    """The line of the current move and of the move before it (between the two last real valleys / peaks), newest
-    first: what a chart shows (the older one is normally broken)."""
+def history(S, piv: Sequence[Piv], d: int, moves: int = HISTORY) -> List[Line]:
+    """The line of the current move and of the `moves` moves before it (each between two real valleys / peaks in a
+    row), newest first: what a chart shows. The older ones are normally broken: dotted on the chart, the first sign of
+    the reversal that followed."""
     marks = [p.bar for p in piv if p.t == d and p.real]            # oldest first
-    out = []
+    out: List[Line] = []
     cur = line(S, piv, d)
     if cur is not None:
         out.append(cur)
-    if len(marks) >= 2:
-        old = line(S, piv, d, marks[-2], marks[-1])
-        if old is not None and (cur is None or (old.a, old.b) != (cur.a, cur.b)):
+    for k in range(1, moves + 1):
+        if len(marks) <= k:
+            break
+        old = line(S, piv, d, marks[-k - 1], marks[-k])
+        if old is not None and not any((old.a, old.b) == (x.a, x.b) for x in out):
             out.append(old)
     return out
 
