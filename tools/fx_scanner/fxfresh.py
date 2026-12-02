@@ -1,10 +1,13 @@
-"""New arrival areas (owner 2026-11-18 / tightened 2026-11-25, FTMO account): a NEW buy / sell area on the 15-minute,
-hourly, 4-hour, daily, weekly or monthly chart whose move away did BOTH: closed beyond the trend line against it AND
-removed at least one opposite area by a candle close (linechart.arrival: the owner's line-chart trend line), and only WITH the bigger picture (gate:
-the scanner's top-down direction for that entry timeframe, 15-minute: the 4-hour one; or inside an open area to watch
-near the bigger trend line). Nothing else is sent. One Telegram
-message per run with every new one, the markets of the owner's FTMO list only (ftmo.json), owner only, mutes and quiet
-hours honoured.
+"""New areas to trade from (owner, FTMO account; rule of 2026-12-02: Kevin's confirmation on Raja's rules). A NEW buy /
+sell area on the 15-minute, hourly, 4-hour, daily, weekly or monthly chart is sent only when ALL of these hold:
+    1. price first TAPPED a bigger area of the same side (gate: it overlaps a standing higher-timeframe zone, TAP_TFS),
+       and is not inside a bigger area of the other side;
+    2. a STRONG move away (1-4 candles in a row, big bodies, small wicks) closed beyond the trend line against it
+       (linechart.py: the owner's line-chart trend line);
+    3. that move removed at least one opposite area by a candle close;
+    4. it is an ORIGINAL area (no older area of its own side behind it), not an inheritance one.
+One Telegram message per run with every new one, the markets of the owner's FTMO list only (ftmo.json), owner only,
+mutes and quiet hours honoured.
 
     hourly scan (fxscan.py)      H1 .. MN from the rows the scan already built      state public/fx/fresh.json
     15-minute job (realign.yml)  M15 bars from the Pepperstone feed, 1 request each  state public/fx/fresh15.json
@@ -63,44 +66,61 @@ def found(sym: str, S: Z.Series, zones: Sequence[Z.Zone], tf: str, nd: int, pric
         if z.removed or z.leg_bar > lim:
             continue
         a = LC.arrival(S, tf, zones, z)
-        if a is None or a['known'] < 1 or a['known'] > NEW.get(tf, 1):
+        if a is None or not a['original'] or a['known'] < 1 or a['known'] > NEW.get(tf, 1):
             continue
         out.append({'id': f'{sym}|{z.zid}', 'sym': sym, 'tf': tf, 'dir': z.dir, 'lo': round(z.lo, nd), 'hi': round(z.hi, nd),
-                    'price': round(price, nd), 'digits': nd, 'broke': True, 'removed': a['n'], 'made': z.made})
+                    'price': round(price, nd), 'digits': nd, 'broke': True, 'removed': a['n'], 'candles': a['candles'], 'made': z.made})
     return out
 
 
-HTF_OF_M15 = 'H4'                      # owner: 4-hour direction, 15-minute entry
+# Kevin's pairs (entry chart -> the higher chart whose zone must be tapped first: 15m-H4, H1-D, H4-W, D-M) and every
+# bigger chart above it (the owner pairs a monthly demand with the 4-hour line, a weekly demand with the daily line)
+TAP_TFS = {'M15': ('H4', 'D1', 'W1', 'MN'), 'H1': ('D1', 'W1', 'MN'), 'H4': ('W1', 'MN', '3M'), 'D1': ('W1', 'MN', '3M'),
+           'W1': ('MN', '3M'), 'MN': ('3M',)}
+HTF_RANK = {'3M': 0, 'MN': 1, 'W1': 2, 'D1': 3, 'H4': 4}
 
 
-def head_side(head: str):
-    """(side, q) of a published direction headline: 'LONG - FULL' -> (1, 2), 'SHORT - REDUCED' -> (-1, 1), any WAIT -> (0, 0)."""
-    h = (head or '').upper()
-    side = 1 if h.startswith('LONG') else (-1 if h.startswith('SHORT') else 0)
-    return side, (2 if 'FULL' in h else 1) if side else 0
+def gate(x: Dict, htf: Sequence[Dict]) -> Optional[Dict]:
+    """Owner 2026-12-02 (Kevin's confirmation rule on Raja's): the new area counts only when price first TAPPED a bigger
+    area of the same side: it overlaps a standing higher-timeframe zone (htf: [{'tf', 'side', 'lo', 'hi'}], TAP_TFS).
+    Never inside a bigger area of the other side (no buying in higher-timeframe supply). Else None."""
+    side = 'demand' if x['dir'] > 0 else 'supply'
+    ok = [z for z in htf if z.get('tf') in TAP_TFS.get(x['tf'], ()) and x['lo'] <= z['hi'] and x['hi'] >= z['lo']]
+    if any(z['side'] != side for z in ok):
+        return None
+    ok = sorted(ok, key=lambda z: HTF_RANK.get(z['tf'], 9))
+    if not ok:
+        return None
+    z = ok[0]
+    return {**x, 'why': 'tap', 'htf_tf': z['tf'], 'htf_lo': z['lo'], 'htf_hi': z['hi']}
 
 
-def area_for(areas: Dict[str, Dict], x: Dict) -> Optional[Dict]:
-    """The open area to watch (the hourly scan's realignment areas: the area nearest the bigger trend line) this new
-    area sits in, same direction."""
-    for a in (areas or {}).values():
-        if (a.get('sym') == x['sym'] and a.get('dir') == x['dir'] and not a.get('confirmed') and a.get('lo') is not None
-                and a.get('hi') is not None and x['lo'] <= a['hi'] and x['hi'] >= a['lo']
-                and RANK.get(a.get('tf'), 9) < RANK.get(x['tf'], 9)):
-            return a
-    return None
+def htf_of_rows(an) -> List[Dict]:
+    """The standing zones of every timeframe of a scan analysis, for gate()."""
+    out = []
+    for tf, r in (getattr(an, 'rows', None) or {}).items():
+        if r is None or not getattr(r, 'ok', False):
+            continue
+        out += [{'tf': tf, 'side': 'demand' if z.dir > 0 else 'supply', 'lo': z.lo, 'hi': z.hi} for z in r.zones if not z.removed]
+    return out
 
 
-def gate(x: Dict, side: int, q: int, via: Sequence[str], areas: Optional[Dict[str, Dict]] = None) -> Optional[Dict]:
-    """Owner 2026-11-25: only moves WITH the bigger picture. Kept when the scanner's top-down direction for this entry
-    timeframe (side, q: 2 full, 1 reduced, 0 wait / unclear) is the area's side, or when the area formed inside an open
-    area to watch near the bigger trend line (the confirmation of that area). Else None."""
-    if side == x['dir'] and q > 0:
-        return {**x, 'why': 'trend', 'q': q, 'via': list(via)}
-    a = area_for(areas or {}, x)
-    if a is not None:
-        return {**x, 'why': 'area', 'area_tf': a.get('tf'), 'area_lo': a['lo'], 'area_hi': a['hi'], 'area_htf': a.get('htf')}
-    return None
+def htf_published(out_dir: str = C.OUT_DIR) -> Dict[str, List[Dict]]:
+    """{sym: the standing zones the hourly scan published} (public/fx/d/*.json, each instrument's 'mt5' view): the
+    15-minute pass has no higher-timeframe candles of its own."""
+    out: Dict[str, List[Dict]] = {}
+    d = os.path.join(out_dir, 'd')
+    try:
+        names = sorted(os.listdir(d))
+    except OSError:
+        return out
+    for n in names:
+        if not n.endswith('.json'):
+            continue
+        for sym, x in (_load(os.path.join(d, n)).get('instruments') or {}).items():
+            zs = ((x or {}).get('mt5') or {}).get('zones') or []
+            out[sym] = [{'tf': z['tf'], 'side': z['side'], 'lo': min(z['proximal'], z['distal']), 'hi': max(z['proximal'], z['distal'])} for z in zs]
+    return out
 
 
 def _f(v, nd: int) -> str:
@@ -119,15 +139,14 @@ def card(x: Dict, names: Optional[Dict[str, str]] = None) -> str:
     alt = (names or {}).get(x['sym']) or ''
     lines = [f"{'▲' if d > 0 else '▼'} Area {SN.code(_f(x['lo'], nd) + '–' + _f(x['hi'], nd))} · price now {SN.code(_f(x['price'], nd))}"]
     n = int(x.get('removed') or 0)
-    lines.append(f"● A candle closed {'above' if d > 0 else 'below'} the {SN.esc(SN.tf_word(tf))} {'downtrend' if d > 0 else 'uptrend'} line")
+    k = int(x.get('candles') or 1)
+    if x.get('why') == 'tap':
+        rng = SN.code(_f(x['htf_lo'], nd) + '–' + _f(x['htf_hi'], nd))
+        lines.append(f"● Price first tapped the {SN.esc(SN.tf_word(x['htf_tf']))} {SN.area(side)} {rng}")
+    lines.append(f"● A strong move ({k} candle{'s' if k != 1 else ''}) closed {'above' if d > 0 else 'below'} the {SN.esc(SN.tf_word(tf))} "
+                 f"{'downtrend' if d > 0 else 'uptrend'} line")
     lines.append(f"● It removed {n} {SN.area(opp, n)} on the way {'up' if d > 0 else 'down'}")
-    if x.get('why') == 'trend':
-        via = ' and '.join(SN.tf_word(t) for t in dict.fromkeys(x.get('via') or []))
-        lines.append(f"● Bigger picture ({SN.esc(via)}) points {'up' if d > 0 else 'down'} · {'full' if x.get('q') == 2 else 'reduced'} size")
-    elif x.get('why') == 'area':
-        rng = SN.code(_f(x['area_lo'], nd) + '–' + _f(x['area_hi'], nd))
-        near = f", near the {SN.esc(SN.tf_word(x['area_htf']))} trend line" if x.get('area_htf') else ''
-        lines.append(f"● It formed inside the {SN.esc(SN.tf_word(x.get('area_tf')))} area to watch {rng}{near}")
+    lines.append(f"● Original area: no older {SN.area(side)} behind it")
     lines.append('● Next: wait for the price to come back to it, then do your checks')
     return (f"{SN.title(x['sym'], alt=alt if alt != x['sym'] else '')} · new {SN.esc(SN.tf_word(tf))} {SN.area(side)}\n"
             + SN.block(lines))
@@ -218,35 +237,26 @@ def run(res: Dict, prefs: Optional[Dict], send, notify: bool = True, write: bool
         want = ftmo()
         items: List[Dict] = []
         raw = 0
-        areas = _load(os.path.join(C.OUT_DIR, 'arrivals.json')).get('areas') or {}
         for sym, an in (res.get('analyses') or {}).items():
             if sym not in want:
                 continue
+            htf = htf_of_rows(an)
             for tf in TFS:
                 try:
                     r = an.rows.get(tf)
                     if r is not None and getattr(r, 'ok', False):
-                        D = (getattr(an, 'dirs', None) or {}).get(tf)
-                        side, q = (D.dir, D.q) if D is not None else (0, 0)
-                        via = [t for t in C.DIR_CHAIN.get(tf, ())[1:3] if t != tf]
                         for x in found(sym, r.S, r.zones, tf, an.nd, an.price):
                             raw += 1
-                            g = gate(x, side, q, via, areas)
+                            g = gate(x, htf)
                             if g is not None:
                                 items.append(g)
                 except Exception as e:  # noqa: BLE001
                     log(f'fresh areas: {sym} {tf} skipped ({type(e).__name__})')
-        log(f'fresh areas (H1-MN): {raw} arrival(s) now, {len(items)} with the bigger picture')
+        log(f'fresh areas (H1-MN): {raw} arrival(s) now, {len(items)} after a tap of a bigger area')
         return deliver(items, path, prefs, send, notify, write, 'H1-MN', log, now)
     except Exception as e:  # noqa: BLE001
         log(f'fresh areas: skipped ({type(e).__name__}: {str(e)[:120]})')
         return 0
-
-
-def picture_map(out_dir: str = C.OUT_DIR, tf: str = HTF_OF_M15) -> Dict[str, str]:
-    """{sym: the hourly scan's direction headline of `tf`} (public/fx/latest.json)."""
-    m = _load(os.path.join(out_dir, 'latest.json')).get('map') or []
-    return {x['sym']: (x.get('dir') or {}).get(tf) or '' for x in m if isinstance(x, dict) and x.get('sym')}
 
 
 def digits_map(out_dir: str = C.OUT_DIR) -> Dict[str, int]:
@@ -306,11 +316,10 @@ def main(argv=None, bars_of=None, send=None, prefs=None, log=print) -> int:
             def bars_of(sym: str):
                 return CTF.recent(sym, 'M15', M15_BARS)
         items = scan_m15(bars_of, list(ftmo()), digits_map(), log)
-        pic = picture_map()
-        areas = _load(os.path.join(C.OUT_DIR, 'arrivals.json')).get('areas') or {}
+        htf = htf_published()
         raw = len(items)
-        items = [g for g in (gate(x, *head_side(pic.get(x['sym'], '')), [HTF_OF_M15], areas) for x in items) if g is not None]
-        log(f'fresh areas (15m): {raw} arrival(s) now, {len(items)} with the 4-hour picture')
+        items = [g for g in (gate(x, htf.get(x['sym']) or []) for x in items) if g is not None]
+        log(f'fresh areas (15m): {raw} arrival(s) now, {len(items)} after a tap of a bigger area')
         if send is None:
             import fxnotify as N
             send = N.send

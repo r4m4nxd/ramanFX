@@ -22,6 +22,9 @@ LOOKBACK = 300
 WICK = 2
 MIN_RISE = 1.0        # x ATR between the two pivots
 MIN_SLOPE = 0.015     # x ATR per bar
+MAX_LEGS = 4          # the strong move away: up to this many candles in a row
+STRONG_BODY = 0.6     # ... each with a body of at least this share of its range (big body, small wicks)
+MIN_MOVE = 1.0        # ... and the whole move at least this many ATR
 KEEP = 360            # bars kept before a zone's move away when the line is read as of that moment
 
 
@@ -129,19 +132,50 @@ def lines(S, k: float = K) -> Dict[int, Optional[Line]]:
     return {1: line(S, piv, 1), -1: line(S, piv, -1)}
 
 
-def arrival(S, tf: str, zones, z) -> Optional[Dict]:
-    """The arrival rule with the line-chart line, for ONE zone: its move away (the departure candle + up to 2 more
-    strong candles) closed beyond the live trend line against it (read on the candles before the move) AND removed at
-    least one opposite zone. -> {'n': zones removed, 'known': the shift it became true} or None."""
-    import arrival as A
+def strong_legs(S, z) -> List[int]:
+    """The strong move away of a zone (owner 2026-12-02): its departure candle and up to MAX_LEGS - 1 more candles in a
+    row, all in the zone's direction with a big body and small wicks (body >= STRONG_BODY of the range). [] when the
+    departure candle itself is not one, or the whole move is smaller than MIN_MOVE x ATR."""
     L, d = z.leg_bar, z.dir
-    legs = [L]
-    j = L - 1
-    while j >= 1 and len(legs) < 3 and S.cdir(j) == d and not S.basing(j):
+    legs: List[int] = []
+    j = L
+    while j >= 1 and len(legs) < MAX_LEGS and S.cdir(j) == d and S.rng(j) > 0 and S.body(j) / S.rng(j) >= STRONG_BODY:
         legs.append(j)
         j -= 1
+    if not legs:
+        return []
+    a = S.atr(L + 1) or S.atr(1)
+    if a > 0 and abs(S.C[legs[-1]] - S.O[L]) < MIN_MOVE * a:
+        return []
+    return legs
+
+
+def original(zones, z) -> bool:
+    """Raja's ORIGINAL zone: formed by itself, with no older zone of its own side behind it (an older same-side zone of
+    this timeframe, still standing when it formed, that it overlaps). Otherwise it formed with that zone's help: an
+    inheritance zone."""
+    for y in zones:
+        if y is z or y.dir != z.dir or y.leg_bar <= z.leg_bar:
+            continue
+        if y.removed and y.removed_bar >= z.leg_bar:          # gone before this one formed
+            continue
+        if y.lo <= z.hi and y.hi >= z.lo:
+            return False
+    return True
+
+
+def arrival(S, tf: str, zones, z) -> Optional[Dict]:
+    """The owner's entry zone, for ONE zone: its STRONG move away (strong_legs: 1-4 big-bodied candles in a row) closed
+    beyond the live trend line against it (the line-chart line, read on the candles before the move) AND removed at
+    least one opposite zone. -> {'n': zones removed, 'known': the shift it became true, 'candles': candles of the move
+    up to the close beyond the line, 'original': Raja's original zone (else inheritance)} or None."""
+    import arrival as A
+    L, d = z.leg_bar, z.dir
+    legs = strong_legs(S, z)
+    if not legs or S.n - 1 - L < 30:
+        return None
     rem = [y for y in zones if y.dir == -d and y.removed and legs[-1] <= y.removed_bar <= L]
-    if not rem or S.n - 1 - L < 30:
+    if not rem:
         return None
     T = A.closed_series(S, L + 1, tf, KEEP)
     t = line(T, pivots(T), -d)
@@ -150,4 +184,5 @@ def arrival(S, tf: str, zones, z) -> Optional[Dict]:
     cross = next((k for k in legs if ((S.C[k] > t.at(k - L)) if d > 0 else (S.C[k] < t.at(k - L)))), None)
     if cross is None:
         return None
-    return {'n': len(rem), 'known': min(cross, max(y.removed_bar for y in rem), z.sa_bar)}
+    return {'n': len(rem), 'known': min(cross, max(y.removed_bar for y in rem), z.sa_bar), 'candles': L - cross + 1,
+            'original': original(zones, z)}

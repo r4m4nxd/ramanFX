@@ -67,6 +67,20 @@ class LineChart(unittest.TestCase):
         t = LC.line(S, piv, -1)
         self.assertFalse(any(S.C[j] > t.at(j) for j in range(t.a - 1, 0, -1) if j != t.b))
 
+    def test_strong_move_and_original(self):
+        from types import SimpleNamespace as NS
+        rows = [['t%03d' % i, 100, 100.4, 99.6, 100] for i in range(40)]
+        rows += [['a', 100, 103.2, 99.9, 103], ['b', 103, 106.1, 102.9, 106], ['c', 106, 109, 103, 106.5], ['d', 106.5, 107, 106, 106.6]]
+        S = A.series_of([Z.Bar(*r) for r in rows], 'H1')
+        z = NS(leg_bar=4, dir=1, lo=99.5, hi=100.2)
+        self.assertEqual(LC.strong_legs(S, z), [4, 3])                 # two big-bodied candles; the third has long wicks
+        self.assertEqual(LC.strong_legs(S, NS(leg_bar=2, dir=1)), [])  # a wicky departure candle is not a strong move
+        old = NS(leg_bar=30, dir=1, lo=99.0, hi=99.8, removed=False, removed_bar=-1)
+        gone = NS(leg_bar=30, dir=1, lo=99.0, hi=99.8, removed=True, removed_bar=10)
+        away = NS(leg_bar=30, dir=1, lo=90.0, hi=91.0, removed=False, removed_bar=-1)
+        self.assertFalse(LC.original([old, z], z))                     # an older buy area behind it: inheritance
+        self.assertTrue(LC.original([gone, away, z], z))               # removed before / elsewhere: original
+
     def test_too_few_bars(self):
         S = A.series_of([Z.Bar(*r) for r in FX['xauusd_h4'][-15:]], 'H4')
         self.assertEqual(LC.pivots(S), [])

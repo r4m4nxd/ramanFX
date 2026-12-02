@@ -36,7 +36,7 @@ SMALL = (1.0990, 1.1006, 1.0989, 1.1005)            # a move that makes no new h
 SMALL2 = (1.1005, 1.1007, 1.1002, 1.1006)
 
 
-def run(tail, tf='M15', removed=1, known=1, cross=True):
+def run(tail, tf='M15', removed=1, known=1, cross=True, original=True):
     """found() on real zones, with the arrival rule (trend line cross + removed areas: tests/test_arrival.py) stubbed:
     every not-removed zone is an arrival that removed `removed` areas and became true on shift `known`."""
     from unittest import mock
@@ -46,7 +46,7 @@ def run(tail, tf='M15', removed=1, known=1, cross=True):
     import linechart as LC
 
     def fake(S_, tf_, zs, z):
-        return {'n': removed, 'known': known} if cross and removed else None
+        return {'n': removed, 'known': known, 'candles': 2, 'original': original} if cross and removed else None
     with mock.patch.object(LC, 'arrival', fake):
         return S, zones, FR.found('EURUSD', S, zones, tf, 5, S.C[1])
 
@@ -73,23 +73,23 @@ class Fresh(unittest.TestCase):
         S = A.series_of(bars([BASE, UP, AWAY]), 'M15')
         self.assertEqual(FR.found('EURUSD', S, Z.detect(S, A.FX_P), 'M15', 5, S.C[1]), [])   # no trend line, nothing removed
 
-    def test_only_with_the_bigger_picture(self):
+    def test_inheritance_areas_are_not_sent(self):
+        self.assertEqual(run([BASE, UP, AWAY], original=False)[2], [])
+
+    def test_only_after_a_tap_of_a_bigger_area(self):
         x = {'sym': 'EURUSD', 'tf': 'M15', 'dir': 1, 'lo': 1.0950, 'hi': 1.0960}
-        self.assertEqual(FR.head_side('LONG - REDUCED'), (1, 1))
-        self.assertEqual(FR.head_side('WAIT - realigning (long side)'), (0, 0))
-        self.assertEqual(FR.gate(x, *FR.head_side('LONG - FULL'), ['H4'])['why'], 'trend')
-        self.assertIsNone(FR.gate(x, *FR.head_side('SHORT - FULL'), ['H4']))           # against the 4-hour picture
-        self.assertIsNone(FR.gate(x, *FR.head_side('WAIT'), ['H4']))                   # picture not clear
-        area = {'a': {'sym': 'EURUSD', 'dir': 1, 'tf': 'H4', 'htf': 'D1', 'lo': 1.0940, 'hi': 1.0970, 'confirmed': None}}
-        g = FR.gate(x, 0, 0, ['H4'], area)                                             # ... but inside an area to watch
-        self.assertEqual((g['why'], g['area_tf']), ('area', 'H4'))
-        self.assertIsNone(FR.gate({**x, 'dir': -1}, 0, 0, ['H4'], area))
-        self.assertIsNone(FR.gate({**x, 'lo': 1.2, 'hi': 1.21}, 0, 0, ['H4'], area))
-        c = FR.card({**g, 'price': 1.0980, 'digits': 5, 'removed': 1})
-        self.assertIn('inside the 4-hour area to watch', c)
-        self.assertIn('near the daily trend line', c)
-        c = FR.card({**FR.gate(x, 1, 1, ['H4', 'D1']), 'price': 1.0980, 'digits': 5, 'removed': 1})
-        self.assertIn('Bigger picture (4-hour and daily) points up · reduced size', c)
+        h4d = {'tf': 'H4', 'side': 'demand', 'lo': 1.0940, 'hi': 1.0955}
+        self.assertIsNone(FR.gate(x, []))                                               # no bigger area tapped: nothing
+        g = FR.gate(x, [h4d, {'tf': 'W1', 'side': 'demand', 'lo': 1.09, 'hi': 1.10}])
+        self.assertEqual((g['why'], g['htf_tf']), ('tap', 'W1'))                         # the biggest one is named
+        self.assertIsNone(FR.gate(x, [{**h4d, 'tf': 'H1'}]))                             # a smaller chart does not count
+        self.assertIsNone(FR.gate(x, [{**h4d, 'lo': 1.08, 'hi': 1.09}]))                 # not reached
+        self.assertIsNone(FR.gate(x, [h4d, {'tf': 'D1', 'side': 'supply', 'lo': 1.0955, 'hi': 1.1}]))   # no buying in bigger supply
+        self.assertIsNone(FR.gate({**x, 'dir': -1}, [h4d]))
+        c = FR.card({**FR.gate(x, [h4d]), 'price': 1.0980, 'digits': 5, 'removed': 1, 'candles': 3})
+        self.assertIn('first tapped the 4-hour buy area', c)
+        self.assertIn('A strong move (3 candles) closed above the 15-minute downtrend line', c)
+        self.assertIn('Original area', c)
 
     def test_card_is_plain_and_names_the_ftmo_symbol(self):
         x = {'id': 'NAS100|M15:D:x', 'sym': 'NAS100', 'tf': 'M15', 'dir': 1, 'lo': 26900.5, 'hi': 26950.0, 'price': 26986.3,
@@ -98,6 +98,7 @@ class Fresh(unittest.TestCase):
         self.assertIn('US100.cash', c)
         self.assertIn('new 15-minute buy area', c)
         self.assertIn('closed above the 15-minute downtrend line', c)
+        self.assertIn('A strong move (1 candle)', c)
         self.assertIn('removed 2 sell areas', c)
         for w in ('proximal', 'distal', 'HTF', 'Raja'):
             self.assertNotIn(w, c)
