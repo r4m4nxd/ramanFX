@@ -50,6 +50,11 @@ class OwnerZones(unittest.TestCase):
                 if not z.removed:
                     self.assertFalse(any((S.L[j] < z.dist) if z.dir > 0 else (S.H[j] > z.dist) for j in range(z.sa_bar - 1, 0, -1)))
 
+    def test_flat_candles_do_not_crash(self):
+        rows = [['t%03d' % i, 1.0, 1.0, 1.0, 1.0] for i in range(60)] + [['a', 1.0, 1.3, 1.0, 1.3], ['b', 1.3, 1.4, 1.25, 1.35]]
+        S = A.series_of([Z.Bar(*r) for r in rows], 'D1')
+        OZ.detect(S)                                              # a market with no ticks (zero-range candles) before a move
+
     def test_shapes(self):
         for key in FX:
             if key == 'note':

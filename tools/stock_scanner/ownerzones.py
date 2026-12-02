@@ -89,7 +89,7 @@ def detect(S, lookback: int = LOOKBACK) -> List[Z.Zone]:
         if sa >= 1 and ((d > 0 and S.L[sa] <= prox) or (d < 0 and S.H[sa] >= prox)):
             continue
         z = Z.Zone(tf=S.tf, dir=d, prox=prox, dist=dist, leg_bar=L, base_n=k, sa_bar=max(sa, 1),
-                   leg_ratio=lr / max(S.rng(x) for x in range(L + 1, L + k + 1)),
+                   leg_ratio=lr / (max(S.rng(x) for x in range(L + 1, L + k + 1)) or lr or 1.0),   # flat candles: no division by zero
                    cont=(S.cdir(L + 1 + k) == d) if L + 1 + k < S.n else False, gap=0.0, leg2=end < L,
                    base_start=S.T[L + k], made=S.T[max(sa, 1)])
         for j in range(max(sa, 1) - 1, 0, -1):

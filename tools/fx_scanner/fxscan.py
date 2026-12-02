@@ -282,6 +282,15 @@ def mt5_view(an: F.FxAnalysis) -> Dict:
     return {'zones': zs, 'lines': ls, 'fb': fb}
 
 
+def _mt5_safe(an: F.FxAnalysis) -> Optional[Dict]:
+    """mt5_view, never failing the scan (None -> the indicator file falls back to the scan's older zones / lines)."""
+    try:
+        return mt5_view(an)
+    except Exception as e:  # noqa: BLE001
+        print(f"BotView view: {an.inst.get('sym') or an.inst.get('name')} skipped ({type(e).__name__}: {str(e)[:80]})")
+        return None
+
+
 def detail(an: F.FxAnalysis, hits: List[Dict], sigs: List[Dict]) -> Dict:
     i, nd = an.inst, an.nd
     zs = []
@@ -305,7 +314,7 @@ def detail(an: F.FxAnalysis, hits: List[Dict], sigs: List[Dict]) -> Dict:
             'signals': [s['kind'] + ' ' + s['tf'] for s in sigs],
             'bars': {tf: pack(_closed(an, tf), n, nd) for tf, n in CHART_BARS.items() if an.rows[tf].S.T[-1]},
             'tls': {tf: Z.tl_export(an.rows[tf], nd) for tf in ('H1', 'H4', 'D1', 'W1', 'MN') if an.rows[tf].ok},
-            'mt5': mt5_view(an)}
+            'mt5': _mt5_safe(an)}
 
 
 def _closed(an: F.FxAnalysis, tf: str) -> List[Bar]:
