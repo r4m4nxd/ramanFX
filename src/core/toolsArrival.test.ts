@@ -87,6 +87,16 @@ describe.skipIf(!hasPy)('tool arrival conformance (Python ports of the MQL / Pin
   }
 });
 
+describe.skipIf(!hasPy)("the owner's zones and trend lines in the TradingView tools (RFX_OWNER_PINE)", () => {
+  for (const f of ['RamanFX_BotView.pine', 'RamanFX_ZoneVision.pine', 'RamanFX_ZoneVision_Direction.pine']) {
+    it(`${f}: the Pine block gives the Python's zones, pivots and lines on real candles`, () => {
+      const r = spawnSync('python3', ['tools/telegram_bot/parity/owner_pine_port.py', join('public/tools', f)], { encoding: 'utf8', maxBuffer: 64 << 20 });
+      expect(r.stdout.trim().split('\n').pop(), r.stderr).toMatch(/^(\d+)\/\1 cases match the Pine block$/);
+      expect(r.status).toBe(0);
+    }, 60000);
+  }
+});
+
 describe('tool files (static checks; compile in MetaEditor / TradingView)', () => {
   const ver = (id: string) => TOOLS.find(t => t.id === id)!.version;
   it('versions in the files = the manifest', () => {

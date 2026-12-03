@@ -1,4 +1,4 @@
-// RamanFX BotView 1.8 for TradingView (Pine Script v6): the same picture as the MT5 BotView, computed on the chart itself
+// RamanFX BotView 1.9 for TradingView (Pine Script v6): the same picture as the MT5 BotView, computed on the chart itself
 // with the bot's own engine (Pine cannot download the bot's files). The zones are the bot's detect() (base of 1-6
 // small candles + a strong move away, removed by a candle CLOSE beyond the far edge), the trend lines are the bot's
 // structure-method lines (the ones its arrival alerts use), and the ARRIVAL tag is the bot's arrival rule (the move
@@ -8,6 +8,9 @@
 //  * The next higher timeframe (15m -> 1h, 1h -> 4h, 4h -> D, D -> W, W -> M): its nearest zone each side (dotted
 //    outline) and its trend lines (gold dotted).
 //  * Trend lines of this timeframe: solid.
+//  * 1.9: the zone and trend-line engine is now one shared block (RFX_OWNER_PINE), checked candle by candle against
+//    the bot (tools/telegram_bot/parity/owner_pine_port.py). Trend lines follow the bot's current rule: pivot 1 = the
+//    last peak of the topping area (2.5 ATR), pivot 2 = the next lower real peak, a close a hair beyond is a touch.
 //  * 1.8: BROKEN trend lines stay on the chart, dotted in their colour and ending at the candle that closed beyond
 //    them (the first sign of a reversal): the line of the current move once broken, and the line of the move before.
 //  * 1.7: the trend lines of the two bigger timeframes on every chart (weekly + monthly on the daily, daily + weekly on
@@ -32,7 +35,7 @@
 // Use a Pepperstone chart for the same candles as the bot; another broker's candles give slightly different zones.
 // Everything is drawn from CLOSED candles only (no repainting); it updates when a candle closes.
 //@version=6
-indicator("RamanFX BotView 1.8", shorttitle = "BotView", overlay = true, max_lines_count = 80, max_labels_count = 60, max_boxes_count = 40)
+indicator("RamanFX BotView 1.9", shorttitle = "BotView", overlay = true, max_lines_count = 80, max_labels_count = 60, max_boxes_count = 40)
 
 G1 = "BotView (the bot's zones and trend lines)"
 InpMaxPerSide = input.int(3, "This timeframe's zones drawn per side (nearest to price)", minval = 1, maxval = 8, group = G1)
@@ -1100,53 +1103,91 @@ var array<label> gT = array.new<label>()
 varip string gSeen = "|"
 varip bool gArmed = false
 
-// ---- the owner's zones (the bot's ownerzones.py, learned from the zones he drew on AUDUSD and EURUSD) ----
-//  pause   the candle right before the move away, plus the candles before it that belong to the same pause:
-//          small-bodied ones (not oversized), and big-bodied ones only when small, overlapping the bodies already in
-//          the pause and not the second of two in a row the same way. Each clearly smaller than the move; at most 6.
-//  move    1-4 candles in a row the same way that are not pause candles; strength = their combined range.
-//  edges   near edge on the pause's bodies, far edge on the wicks; at a turn the far edge is the tip of the turn.
-//  known   as soon as the move away has closed (the next candle may already test it).
-//  broken  by the first WICK through the far edge.
-bvAtr(RxSer S, int j) =>
-    float a = rxZvAtr(S, j)
-    a > 0 ? a : rxZvAtr(S, 1)
-bvPause(RxSer S, int j) => rxRng(S, j) > 0 and rxBasing(S, j) and rxRng(S, j) <= 1.3 * bvAtr(S, j)
-bvBodyHi(RxSer S, int j) => math.max(S.o.get(j), S.c.get(j))
-bvBodyLo(RxSer S, int j) => math.min(S.o.get(j), S.c.get(j))
-bvOwnZones(RxSer S) =>
-    array<RxZone> out = array.new<RxZone>()
-    int L = math.min(200, S.n - 9) + 1
-    while L > 1
-        L -= 1
-        int d = rxCdir(S, L)
-        bool go = d != 0 and rxRng(S, L) > 0 and not bvPause(S, L)
-        if go and L + 1 < S.n
-            if rxCdir(S, L + 1) == d and not bvPause(S, L + 1)
+// ==== RFX_OWNER_PINE BEGIN ====
+// The owner's zones and trend lines (Dec 2026), = tools/stock_scanner/ownerzones.py + linechart.py (what the bot's
+// BotView data, new-area alerts and chart pictures use). Source of this block: RamanFX_BotView.pine; copied verbatim
+// into the other TradingView tools (scripts/sync-arrival-mql.mjs). Written in the strict subset
+// tools/telegram_bot/parity/pine_port.py translates, and replayed on real candles against the Python
+// (tools/telegram_bot/parity/owner_pine_port.py). Arrays are indexed by shift: 0 = the bar still forming (or a phantom),
+// 1 = the newest closed bar, larger = older; n = the number of bars; A = ATR(14) per shift.
+//   zones  the whole pause before the move away (near edge = its bodies, far edge = the wicks), known when the move
+//          has closed, broken by the first WICK through the far edge.
+//   lines  swings read off the CLOSES (2 x ATR reversal), pivots on the wicks; pivot 1 = the last swing peak of the
+//          topping area (the top itself when alone: a momentum line), pivot 2 = the next lower REAL peak; kept until a
+//          candle closes beyond it by more than 0.1 ATR.
+type OwZone
+    int dir = 0
+    float prox = 0.0
+    float dist = 0.0
+    int legBar = 0
+    int baseN = 0
+    int saBar = 0
+    int endBar = 0
+    float legRatio = 0.0
+    bool cont = false
+    bool tested = false
+    int testedBar = -1
+    bool removed = false
+    int removedBar = -1
+type OwPiv
+    int bar = 0
+    float p = 0.0
+    int t = 0
+    bool real = false
+type OwLine
+    bool ok = false
+    int dir = 0
+    int a = 0
+    int b = 0
+    float pa = 0.0
+    float pb = 0.0
+    int brokenAt = -1
+    bool mom = false
+owAtr(array<float> A, int n, int j) =>
+    float a = j >= 0 and j < n ? A.get(j) : 0.0
+    a > 0 ? a : (n > 1 ? A.get(1) : 0.0)
+owRng(array<float> H, array<float> L, int j) => H.get(j) - L.get(j)
+owBasing(array<float> O, array<float> H, array<float> L, array<float> C, int j) => owRng(H, L, j) > 0 and math.abs(C.get(j) - O.get(j)) / owRng(H, L, j) < 0.5
+owCdir(array<float> O, array<float> C, int j) => C.get(j) > O.get(j) ? 1 : (C.get(j) < O.get(j) ? -1 : 0)
+owPause(array<float> O, array<float> H, array<float> L, array<float> C, array<float> A, int n, int j) => owRng(H, L, j) > 0 and owBasing(O, H, L, C, j) and owRng(H, L, j) <= 1.3 * owAtr(A, n, j)
+owBodyHi(array<float> O, array<float> C, int j) => math.max(O.get(j), C.get(j))
+owBodyLo(array<float> O, array<float> C, int j) => math.min(O.get(j), C.get(j))
+// every zone of the series, oldest first, broken ones included (ownerzones.detect)
+owZones(array<float> O, array<float> H, array<float> L, array<float> C, array<float> A, int n, int lookback) =>
+    array<OwZone> out = array.new<OwZone>()
+    int s = math.min(lookback, n - 9) + 1
+    while s > 1
+        s -= 1
+        int d = owCdir(O, C, s)
+        bool go = d != 0 and owRng(H, L, s) > 0 and not owPause(O, H, L, C, A, n, s)
+        if go and s + 1 < n
+            if owCdir(O, C, s + 1) == d and not owPause(O, H, L, C, A, n, s + 1)
                 go := false
         if go
-            int last = L
+            int last = s
             bool more = true
-            while more and last - 1 >= 1 and L - (last - 1) < 4
-                if rxCdir(S, last - 1) == d and not bvPause(S, last - 1)
+            while more and last - 1 >= 1 and s - (last - 1) < 4
+                if owCdir(O, C, last - 1) == d and not owPause(O, H, L, C, A, n, last - 1)
                     last -= 1
                 else
                     more := false
-            float atr = bvAtr(S, L)
+            float atr = owAtr(A, n, s)
             int bestEnd = -1
             int bestK = 0
             float bestPx = 0.0
             float bestDs = 0.0
-            int mEnd = L + 1
+            float bestLr = 0.0
+            float bestMb = 0.0
+            int mEnd = s + 1
             while mEnd > last and bestEnd < 0
                 mEnd -= 1
-                float mh = S.h.get(L)
-                float ml = S.l.get(L)
-                int x = L
+                float mh = H.get(s)
+                float ml = L.get(s)
+                int x = s
                 while x > mEnd
                     x -= 1
-                    mh := math.max(mh, S.h.get(x))
-                    ml := math.min(ml, S.l.get(x))
+                    mh := math.max(mh, H.get(x))
+                    ml := math.min(ml, L.get(x))
                 float lr = mh - ml
                 int k = 0
                 float prox = 0.0
@@ -1155,25 +1196,27 @@ bvOwnZones(RxSer S) =>
                 float bLo = 0.0
                 float wHi = 0.0
                 float wLo = 0.0
+                float mb = 0.0
                 bool stop = false
-                while not stop and k < 6 and L + 1 + k < S.n
-                    int b = L + 1 + k
-                    if rxRng(S, b) * 1.2 > lr
+                while not stop and k < 6 and s + 1 + k < n
+                    int b = s + 1 + k
+                    if owRng(H, L, b) * 1.2 > lr
                         stop := true
-                    if not stop and k > 0 and not bvPause(S, b)
-                        if rxBasing(S, b) or rxRng(S, b) > 1.0 * atr
-                            stop := true
-                        else if not rxBasing(S, b - 1) and rxCdir(S, b - 1) == rxCdir(S, b)
-                            stop := true
-                        else if bvBodyHi(S, b) < bLo or bvBodyLo(S, b) > bHi
-                            stop := true
+                    if not stop and k > 0
+                        if not owPause(O, H, L, C, A, n, b)
+                            if owBasing(O, H, L, C, b) or owRng(H, L, b) > 1.0 * atr
+                                stop := true
+                            else if not owBasing(O, H, L, C, b - 1) and owCdir(O, C, b - 1) == owCdir(O, C, b)
+                                stop := true
+                            else if owBodyHi(O, C, b) < bLo or owBodyLo(O, C, b) > bHi
+                                stop := true
                     if not stop
-                        float nbHi = k == 0 ? bvBodyHi(S, b) : math.max(bHi, bvBodyHi(S, b))
-                        float nbLo = k == 0 ? bvBodyLo(S, b) : math.min(bLo, bvBodyLo(S, b))
-                        float nwHi = k == 0 ? S.h.get(b) : math.max(wHi, S.h.get(b))
-                        float nwLo = k == 0 ? S.l.get(b) : math.min(wLo, S.l.get(b))
+                        float nbHi = k == 0 ? owBodyHi(O, C, b) : math.max(bHi, owBodyHi(O, C, b))
+                        float nbLo = k == 0 ? owBodyLo(O, C, b) : math.min(bLo, owBodyLo(O, C, b))
+                        float nwHi = k == 0 ? H.get(b) : math.max(wHi, H.get(b))
+                        float nwLo = k == 0 ? L.get(b) : math.min(wLo, L.get(b))
                         float px = d > 0 ? nbHi : nbLo
-                        float ds = d > 0 ? math.min(nwLo, S.l.get(L)) : math.max(nwHi, S.h.get(L))
+                        float ds = d > 0 ? math.min(nwLo, L.get(s)) : math.max(nwHi, H.get(s))
                         if math.abs(px - ds) > 1.5 * atr
                             stop := true
                         else
@@ -1183,48 +1226,266 @@ bvOwnZones(RxSer S) =>
                             wLo := nwLo
                             prox := px
                             dist := ds
+                            mb := math.max(mb, owRng(H, L, b))
                             k += 1
                 if k > 0
                     bestEnd := mEnd
                     bestK := k
                     bestPx := prox
                     bestDs := dist
+                    bestLr := lr
+                    bestMb := mb
             if bestEnd >= 0
                 float dist2 = bestDs
-                int t = L + bestK + 1
-                if t < S.n
-                    if rxCdir(S, t) == -d
-                        float ext = d > 0 ? S.l.get(t) : S.h.get(t)
+                int t = s + bestK + 1
+                if t < n
+                    if owCdir(O, C, t) == -d
+                        float ext = d > 0 ? L.get(t) : H.get(t)
                         bool further = d > 0 ? ext < dist2 : ext > dist2
                         if further and math.abs(bestPx - ext) <= 1.5 * atr
                             dist2 := ext
                 int sa = bestEnd - 1
-                bool ok = true
-                if ok
-                    int sa1 = math.max(sa, 1)
-                    RxZone z = RxZone.new()
-                    z.dir := d
-                    z.prox := bestPx
-                    z.dist := dist2
-                    z.legBar := L
-                    z.baseN := bestK
-                    z.saBar := sa1
-                    z.baseStart := S.t.get(L + bestK)
-                    z.made := S.t.get(sa1)
-                    z.tLeg := S.t.get(L)
-                    int j = sa + 1
-                    while j > 1 and not z.removed
-                        j -= 1
-                        bool brk = d > 0 ? S.l.get(j) < dist2 : S.h.get(j) > dist2
-                        if brk
-                            z.removed := true
-                            z.removedBar := j
-                        else if not z.tested
-                            bool tch = d > 0 ? S.l.get(j) <= bestPx : S.h.get(j) >= bestPx
-                            if tch
-                                z.tested := true
-                                z.testedBar := j
-                    out.push(z)
+                OwZone z = OwZone.new()
+                z.dir := d
+                z.prox := bestPx
+                z.dist := dist2
+                z.legBar := s
+                z.baseN := bestK
+                z.saBar := math.max(sa, 1)
+                z.endBar := bestEnd
+                z.legRatio := bestMb > 0 ? bestLr / bestMb : 1.0
+                if s + 1 + bestK < n
+                    z.cont := owCdir(O, C, s + 1 + bestK) == d
+                int j = sa + 1
+                while j > 1 and not z.removed
+                    j -= 1
+                    bool brk = d > 0 ? L.get(j) < dist2 : H.get(j) > dist2
+                    if brk
+                        z.removed := true
+                        z.removedBar := j
+                    else if not z.tested
+                        bool tch = d > 0 ? L.get(j) <= bestPx : H.get(j) >= bestPx
+                        if tch
+                            z.tested := true
+                            z.testedBar := j
+                out.push(z)
+    out
+// the zone's move away removed at least one opposite zone (within 8 candles of leaving it)
+owStrong(array<OwZone> zs, OwZone z) =>
+    bool r = false
+    int i = zs.size()
+    while i > 0 and not r
+        i -= 1
+        OwZone y = zs.get(i)
+        if y.dir == -z.dir and y.removed and z.legBar - 8 <= y.removedBar and y.removedBar <= z.legBar
+            r := true
+    r
+// Raja's ORIGINAL zone: no older zone of its own side, still standing when it formed, that it overlaps
+owOriginal(array<OwZone> zs, OwZone z) =>
+    bool r = true
+    float zlo = math.min(z.prox, z.dist)
+    float zhi = math.max(z.prox, z.dist)
+    int i = zs.size()
+    while i > 0 and r
+        i -= 1
+        OwZone y = zs.get(i)
+        if y.dir == z.dir and y.legBar > z.legBar
+            bool gone = y.removed and y.removedBar >= z.legBar
+            if not gone and math.min(y.prox, y.dist) <= zhi and math.max(y.prox, y.dist) >= zlo
+                r := false
+    r
+// the line-chart swings, oldest first (linechart.pivots): k = the reversal in ATR (2.0)
+owPivots(array<float> H, array<float> L, array<float> C, array<float> A, int n, float k) =>
+    array<OwPiv> out = array.new<OwPiv>()
+    array<int> zb = array.new<int>()
+    array<int> zt = array.new<int>()
+    int bars = math.min(n - 3, 300)
+    if bars > 20
+        int hi = bars
+        int lo = bars
+        int dd = 0
+        int j = bars
+        while j > 1
+            j -= 1
+            float a = owAtr(A, n, j)
+            float cj = C.get(j)
+            if cj > C.get(hi)
+                hi := j
+            if cj < C.get(lo)
+                lo := j
+            if dd >= 0 and C.get(hi) - cj >= k * a and hi > j
+                zb.push(hi)
+                zt.push(1)
+                dd := -1
+                lo := j
+                hi := j
+            else if dd <= 0 and cj - C.get(lo) >= k * a and lo > j
+                zb.push(lo)
+                zt.push(-1)
+                dd := 1
+                hi := j
+                lo := j
+        int m = zb.size()
+        int i = -1
+        while i < m - 1
+            i += 1
+            int b = zb.get(i)
+            int t = zt.get(i)
+            bool real = false
+            if i > 0
+                float pv = C.get(zb.get(i - 1))
+                int stop = 0
+                if i + 2 < m
+                    stop := zb.get(i + 2)
+                int q = b
+                while q > stop + 1 and not real
+                    q -= 1
+                    bool made = t > 0 ? C.get(q) < pv : C.get(q) > pv
+                    if made
+                        real := true
+            int wb = b
+            int w = math.max(1, b - 2) - 1
+            int wEnd = math.min(n - 1, b + 2)
+            while w < wEnd
+                w += 1
+                bool better = t > 0 ? H.get(w) > H.get(wb) : L.get(w) < L.get(wb)
+                if better
+                    wb := w
+            out.push(OwPiv.new(wb, t > 0 ? H.get(wb) : L.get(wb), t, real))
+    out
+owSlope(OwLine t) => (t.pb - t.pa) / math.max(1, t.a - t.b)
+owAt(OwLine t, float j) => t.pb + owSlope(t) * (t.b - j)
+// a candle that CLOSED beyond the line by more than 0.1 ATR (a close a hair over it is a touch)
+owPast(array<float> C, array<float> A, int n, OwLine t, int j) =>
+    float tol = 0.1 * owAtr(A, n, j)
+    t.dir > 0 ? C.get(j) < owAt(t, j) - tol : C.get(j) > owAt(t, j) + tol
+// the line of side d (-1 over the peaks, +1 under the valleys) of the move between shifts start0 .. end0 (start0 <= 0:
+// the current move, from the last real valley / peak): live, else the last broken one; ok = false when there is none
+owLine(array<float> H, array<float> L, array<float> C, array<float> A, int n, array<OwPiv> piv, int d, int start0, int end0) =>
+    OwLine live = OwLine.new()
+    OwLine last = OwLine.new()
+    int m = piv.size()
+    int start = start0
+    if start0 <= 0
+        start := math.min(n - 1, 300)
+        bool found = false
+        int i0 = m
+        while i0 > 0 and not found
+            i0 -= 1
+            OwPiv p0 = piv.get(i0)
+            if p0.t == d and p0.real
+                start := p0.bar
+                found := true
+    int end1 = math.max(end0, 1)
+    if start - end1 >= 3
+        array<float> X = d < 0 ? H : L
+        int top = start - 1
+        int j = start
+        while j > end1
+            j -= 1
+            bool further = d < 0 ? X.get(j) > X.get(top) : X.get(j) < X.get(top)
+            if further
+                top := j
+        float topP = X.get(top)
+        float edge = d < 0 ? topP - 2.5 * owAtr(A, n, top) : topP + 2.5 * owAtr(A, n, top)
+        int p1b = top
+        float p1p = topP
+        bool alone = true
+        int i = -1
+        while i < m - 1
+            i += 1
+            OwPiv p = piv.get(i)
+            bool use = p.t == -d and p.bar <= top and p.bar >= end1
+            if use
+                bool inArea = d < 0 ? p.p >= edge : p.p <= edge
+                if inArea
+                    use := false
+                    if not live.ok and p.bar < p1b
+                        p1b := p.bar
+                        p1p := p.p
+                        alone := false
+            if use and live.ok
+                if live.brokenAt > 0 and live.brokenAt > p.bar
+                    last := live
+                    live := OwLine.new()
+                else
+                    use := false
+            if use and p.real
+                OwLine t = OwLine.new(true, d, p1b, p.bar, p1p, p.p, -1, alone)
+                float ab = math.max(owAtr(A, n, t.b), 1e-12)
+                bool bad = math.abs(t.pb - t.pa) < 1.0 * ab or math.abs(owSlope(t)) < 0.015 * ab
+                int q = t.a
+                while not bad and q > t.b + 1
+                    q -= 1
+                    if owPast(C, A, n, t, q)
+                        bad := true
+                if not bad
+                    q := t.b
+                    while q > 1 and t.brokenAt < 0
+                        q -= 1
+                        if owPast(C, A, n, t, q)
+                            t.brokenAt := q
+                    live := t
+    OwLine res = live.ok ? live : last
+    res
+// the line of the current move and of the `moves` moves before it (each between two real valleys / peaks in a row),
+// newest first; the older ones are normally broken: the first sign of the reversal that followed (linechart.history)
+owHistory(array<float> H, array<float> L, array<float> C, array<float> A, int n, array<OwPiv> piv, int d, int moves) =>
+    array<OwLine> out = array.new<OwLine>()
+    array<int> marks = array.new<int>()
+    int m = piv.size()
+    int i = -1
+    while i < m - 1
+        i += 1
+        OwPiv p = piv.get(i)
+        if p.t == d and p.real
+            marks.push(p.bar)
+    OwLine cur = owLine(H, L, C, A, n, piv, d, 0, 1)
+    if cur.ok
+        out.push(cur)
+    int nm = marks.size()
+    int k = 0
+    while k < moves and nm > k + 1
+        k += 1
+        OwLine old = owLine(H, L, C, A, n, piv, d, marks.get(nm - k - 1), marks.get(nm - k))
+        if old.ok
+            bool dup = false
+            int u = out.size()
+            while u > 0
+                u -= 1
+                OwLine e = out.get(u)
+                if e.a == old.a and e.b == old.b
+                    dup := true
+            if not dup
+                out.push(old)
+    out
+// ==== RFX_OWNER_PINE END ====
+// ---- BotView glue: the shared owner block on this script's series type (RxSer) ----
+bvA(RxSer S) => S.virt ? S.wa : S.a
+bvOwnZones(RxSer S) =>
+    array<RxZone> out = array.new<RxZone>()
+    array<OwZone> ow = owZones(S.o, S.h, S.l, S.c, bvA(S), S.n, 200)
+    int i = -1
+    while i < ow.size() - 1
+        i += 1
+        OwZone w = ow.get(i)
+        RxZone z = RxZone.new()
+        z.dir := w.dir
+        z.prox := w.prox
+        z.dist := w.dist
+        z.legBar := w.legBar
+        z.baseN := w.baseN
+        z.saBar := w.saBar
+        z.legRatio := w.legRatio
+        z.cont := w.cont
+        z.tested := w.tested
+        z.testedBar := w.testedBar
+        z.removed := w.removed
+        z.removedBar := w.removedBar
+        z.baseStart := S.t.get(w.legBar + w.baseN)
+        z.made := S.t.get(w.saBar)
+        z.tLeg := S.t.get(w.legBar)
+        out.push(z)
     out
 // the zone's move away removed an opposite zone (within 8 candles of leaving it)
 bvStrong(array<RxZone> zs, RxZone z) =>
@@ -1263,173 +1524,15 @@ bvTrend(RxSer S, ZvLine t, color c, string st) =>
     line ln = line.new(S.t.get(t.a), t.pa, S.t.get(t.b), t.pb, xloc = xloc.bar_time, extend = extend.right, color = c, style = st, width = 1)
     gL.push(ln)
 
-type ZzPiv
-    int bar = 0
-    float p = 0.0
-    int t = 0
-    bool real = false
-
-// line-chart swings (zigzag on the closes, reversal >= k x ATR), oldest first; price = the wick extreme within 2
-// candles of the close swing; real = price then closed beyond the opposite swing before it
-bvZz(RxSer S, float k) =>
-    array<ZzPiv> out = array.new<ZzPiv>()
-    array<int> zb = array.new<int>()
-    array<int> zt = array.new<int>()
-    int bars = math.min(S.n - 3, 300)
-    if bars > 20
-        int hi = bars
-        int lo = bars
-        int dd = 0
-        int j = bars
-        while j > 1
-            j -= 1
-            float a = rxZvAtr(S, j)
-            if a <= 0
-                a := rxZvAtr(S, 1)
-            float cj = S.c.get(j)
-            if cj > S.c.get(hi)
-                hi := j
-            if cj < S.c.get(lo)
-                lo := j
-            if dd >= 0 and S.c.get(hi) - cj >= k * a and hi > j
-                zb.push(hi)
-                zt.push(1)
-                dd := -1
-                lo := j
-                hi := j
-            else if dd <= 0 and cj - S.c.get(lo) >= k * a and lo > j
-                zb.push(lo)
-                zt.push(-1)
-                dd := 1
-                hi := j
-                lo := j
-        int m = zb.size()
-        int i = -1
-        while i < m - 1
-            i += 1
-            int b = zb.get(i)
-            int t = zt.get(i)
-            // real: the swing that FOLLOWS it (up to the next swing of its own kind) closes beyond the swing before it
-            bool real = false
-            if i > 0
-                int pv = zb.get(i - 1)
-                int stop = 0
-                if i + 2 < m
-                    stop := zb.get(i + 2)
-                int q = b
-                while q > stop + 1
-                    q -= 1
-                    bool made = t > 0 ? S.c.get(q) < S.c.get(pv) : S.c.get(q) > S.c.get(pv)
-                    if made
-                        real := true
-                        break
-            int wb = b
-            int w = math.max(1, b - 2) - 1
-            int wEnd = math.min(S.n - 1, b + 2)
-            while w < wEnd
-                w += 1
-                bool better = t > 0 ? S.h.get(w) > S.h.get(wb) : S.l.get(w) < S.l.get(wb)
-                if better
-                    wb := w
-            out.push(ZzPiv.new(wb, t > 0 ? S.h.get(wb) : S.l.get(wb), t, real))
-    out
-// a line a -> b of side d as [a, pa, b, pb, brokenAt, mom], or empty when it is near-level or a candle closes beyond
-// it between its two pivots
-bvMk(RxSer S, int a, float pa, int b, float pb, int d, float mom) =>
-    array<float> out = array.new<float>()
-    if a > b
-        float sl = (pb - pa) / (a - b)
-        float ab = rxZvAtr(S, b)
-        if ab <= 0
-            ab := rxZvAtr(S, 1)
-        bool bad = math.abs(pb - pa) < 1.0 * ab or math.abs(sl) < 0.015 * ab
-        int j = a
-        while not bad and j > b + 1
-            j -= 1
-            float lv = pb + sl * (b - j)
-            bool c1 = d > 0 ? S.c.get(j) < lv : S.c.get(j) > lv
-            if c1
-                bad := true
-        if not bad
-            int brk = -1
-            j := b
-            while j > 1
-                j -= 1
-                float lv2 = pb + sl * (b - j)
-                bool c2 = d > 0 ? S.c.get(j) < lv2 : S.c.get(j) > lv2
-                if c2
-                    brk := j
-                    break
-            out := array.from(float(a), pa, float(b), pb, float(brk), mom)
-    out
-// the line of side d (-1 the down line over the peaks, +1 the up line mirrored), the bot's linechart.line():
-//  1. the move starts at the last REAL valley; the TOP is the highest wick since then. The top (and a peak within
-//     0.25 ATR of its level: a double top) is never a pivot of the trend line.
-//  2. pivot 1 = the first swing peak after the top (a later, higher one below the top replaces it); pivot 2 = the next
-//     lower REAL peak. The line is KEPT until a candle closes beyond it; later, smaller peaks do not move it.
-//  3. only one lower peak yet, and it is real: the MOMENTUM line from the top to that peak (mom = 1).
-bvZzLine(RxSer S, array<ZzPiv> piv, int d, int start0, int end0) =>
-    array<float> live = array.new<float>()
-    array<float> last = array.new<float>()
-    int m = piv.size()
-    int start = math.min(S.n - 1, 300)
-    int i = m
-    if start0 > 0
-        start := math.min(start0, S.n - 1)
-    else
-        while i > 0
-            i -= 1
-            if piv.get(i).t == d and piv.get(i).real
-                start := piv.get(i).bar
-                break
-    int end1 = math.max(end0, 1)
-    if start - end1 >= 3
-        int top = start - 1
-        int j = start
-        while j > end1
-            j -= 1
-            bool further = d < 0 ? S.h.get(j) > S.h.get(top) : S.l.get(j) < S.l.get(top)
-            if further
-                top := j
-        float topP = d < 0 ? S.h.get(top) : S.l.get(top)
-        float at0 = rxZvAtr(S, top)
-        if at0 <= 0
-            at0 := rxZvAtr(S, 1)
-        float tol = 0.25 * at0
-        int p1 = -1
-        i := -1
-        while i < m - 1
-            i += 1
-            ZzPiv p = piv.get(i)
-            if p.t == -d and p.bar <= top and p.bar >= end1
-                bool atTop = d < 0 ? p.p >= topP - tol : p.p <= topP + tol
-                if atTop
-                    p1 := -1
-                else
-                    bool skip = false
-                    if live.size() == 6
-                        int lb = int(live.get(4))
-                        if lb > 0 and lb > p.bar
-                            last := live.copy()
-                            live := array.new<float>()
-                        else
-                            skip := true
-                    if not skip
-                        bool higher = p1 < 0
-                        if p1 >= 0
-                            higher := d < 0 ? p.p >= piv.get(p1).p : p.p <= piv.get(p1).p
-                        if higher
-                            p1 := i
-                        else if p.real
-                            ZzPiv o = piv.get(p1)
-                            array<float> t = bvMk(S, o.bar, o.p, p.bar, p.p, d, 0.0)
-                            if t.size() == 6
-                                live := t
-        if live.size() == 0 and last.size() == 0 and p1 >= 0
-            ZzPiv q = piv.get(p1)
-            if q.real and top > q.bar
-                live := bvMk(S, top, topP, q.bar, q.p, d, 1.0)
-    array<float> res = live.size() == 6 ? live : last
+// line-chart swings of a series (the shared block's owPivots), oldest first
+bvZz(RxSer S, float k) => owPivots(S.h, S.l, S.c, bvA(S), S.n, k)
+// the line of side d as [a, pa, b, pb, brokenAt, mom] (empty = none): the shared block's owLine (start0 <= 0 = the
+// current move; else the move between shifts start0 .. end0)
+bvZzLine(RxSer S, array<OwPiv> piv, int d, int start0, int end0) =>
+    array<float> res = array.new<float>()
+    OwLine t = owLine(S.h, S.l, S.c, bvA(S), S.n, piv, d, start0, end0)
+    if t.ok
+        res := array.from(float(t.a), t.pa, float(t.b), t.pb, float(t.brokenAt), t.mom ? 1.0 : 0.0)
     res
 // one line [a, pa, b, pb, brokenAt, mom] of series S: live = to the right (green up / red down), broken = dotted in
 // the same colour, ending at the candle that closed beyond it (a broken line is the first sign of a reversal)
@@ -1449,12 +1552,12 @@ bvPut(RxSer S, array<float> ln, int d, string st) =>
 // out (1 = up, 2 = down); returns the mask of the sides that have a live line.
 bvZzDraw(RxSer S, color c, string st, bool marks, int skipMask) =>
     int mask = 0
-    array<ZzPiv> piv = bvZz(S, InpSwingAtr)
+    array<OwPiv> piv = bvZz(S, InpSwingAtr)
     if marks
         int i = -1
         while i < piv.size() - 1
             i += 1
-            ZzPiv p = piv.get(i)
+            OwPiv p = piv.get(i)
             if p.real
                 gT.push(label.new(S.t.get(p.bar), p.p, "", xloc = xloc.bar_time, yloc = yloc.price, style = p.t < 0 ? label.style_triangleup : label.style_triangledown, color = color.rgb(217, 119, 6), size = size.tiny, tooltip = p.t < 0 ? "real valley: the rise after it closed above the peak before it" : "real peak: the fall after it closed below the valley before it"))
     for d = -1 to 1 by 2
@@ -1467,15 +1570,15 @@ bvZzDraw(RxSer S, color c, string st, bool marks, int skipMask) =>
                 bvPut(S, ln, d, st)
             // the 3 moves before this one, each between two real valleys (down lines) / peaks (up lines) in a row
             if InpBroken
-                array<int> marks = array.new<int>()
+                array<int> mks = array.new<int>()
                 int q = piv.size()
-                while q > 0 and marks.size() < 4
+                while q > 0 and mks.size() < 4
                     q -= 1
                     if piv.get(q).t == d and piv.get(q).real
-                        marks.push(piv.get(q).bar)
+                        mks.push(piv.get(q).bar)
                 int k = 0
-                while k < marks.size() - 1
-                    array<float> old = bvZzLine(S, piv, d, marks.get(k + 1), marks.get(k))
+                while k < mks.size() - 1
+                    array<float> old = bvZzLine(S, piv, d, mks.get(k + 1), mks.get(k))
                     k += 1
                     if old.size() == 6
                         bool same = false
@@ -1486,7 +1589,7 @@ bvZzDraw(RxSer S, color c, string st, bool marks, int skipMask) =>
     mask
 // where the bigger chart's current move starts, as a shift of the smaller series S (-1: the bigger chart has no real
 // pivot to start from): the bigger chart's lines are read with the smaller chart's pivots inside its own move
-bvScopeStart(RxSer S, RxSer H, array<ZzPiv> hpiv, int d) =>
+bvScopeStart(RxSer S, RxSer H, array<OwPiv> hpiv, int d) =>
     int mark = -1
     int i = hpiv.size()
     while i > 0
@@ -1507,7 +1610,7 @@ bvScopeStart(RxSer S, RxSer H, array<ZzPiv> hpiv, int d) =>
     start
 // the lines of a bigger chart H on this chart: its own line when it has one, else the line read with the pivots of
 // the smaller series S inside H's move (the owner draws the same two pivots on both charts)
-bvHtfLines(RxSer S, array<ZzPiv> spiv, RxSer H, array<ZzPiv> hpiv) =>
+bvHtfLines(RxSer S, array<OwPiv> spiv, RxSer H, array<OwPiv> hpiv) =>
     for d = -1 to 1 by 2
         bool done = false
         array<float> hl = bvZzLine(H, hpiv, d, -1, 1)
@@ -1613,13 +1716,13 @@ if chartMin > 0 and chartClosed
                         gT.push(label.new(right, d > 0 ? math.max(z.prox, z.dist) : math.min(z.prox, z.dist), htn + (d > 0 ? " demand" : " supply"), xloc = xloc.bar_time, style = d > 0 ? label.style_label_lower_right : label.style_label_upper_right, color = color.new(color.white, 100), textcolor = InpGold, size = size.small))
             // 1.7: the trend lines of the two bigger charts on this chart (weekly + monthly on the daily, and so on)
             if InpLines and InpRule == 1
-                array<ZzPiv> spiv = bvZz(S, InpSwingAtr)
-                array<ZzPiv> hpiv = bvZz(H, InpSwingAtr)
+                array<OwPiv> spiv = bvZz(S, InpSwingAtr)
+                array<OwPiv> hpiv = bvZz(H, InpSwingAtr)
                 bvHtfLines(S, spiv, H, hpiv)
                 if h2Min > 0
                     RxSer H2 = htfSer(hp2, h2Min, close, true)
                     if H2.n - 1 >= 20
-                        array<ZzPiv> h2piv = bvZz(H2, InpSwingAtr)
+                        array<OwPiv> h2piv = bvZz(H2, InpSwingAtr)
                         for d = -1 to 1 by 2
                             bool done = false
                             array<float> l2 = bvZzLine(H2, h2piv, d, -1, 1)

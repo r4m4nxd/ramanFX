@@ -4,6 +4,8 @@
 //   RFX_ARRIVAL_CHART   source public/tools/RamanFX_ZoneVision.mq5 -> RamanFX_ZoneVision.mq4
 //   RFX_ARRIVAL_BOT     source public/tools/RamanFX_ZoneBot.mq5    -> RamanFX_ZoneBot.mq4
 // Pine: the arrival engine section of RamanFX_ZoneVision_Arrival.pine (RFX_ARRIVAL_PINE) -> RamanFX_ZoneStrategy.pine.
+//   RFX_OWNER_PINE (the owner's zones + line-chart trend lines) source RamanFX_BotView.pine -> RamanFX_ZoneVision.pine,
+//   RamanFX_ZoneVision_Direction.pine.
 //   node scripts/sync-arrival-mql.mjs           copy the blocks
 //   node scripts/sync-arrival-mql.mjs --check   exit 1 when a copy differs (src/core/toolsArrival.test.ts does the same)
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -16,6 +18,7 @@ export const BLOCKS = [
   { name: 'RFX_ARRIVAL_CHART', lead: '// ', src: 'RamanFX_ZoneVision.mq5', dst: ['RamanFX_ZoneVision.mq4'] },
   { name: 'RFX_ARRIVAL_BOT', lead: '// ', src: 'RamanFX_ZoneBot.mq5', dst: ['RamanFX_ZoneBot.mq4'] },
   { name: 'RFX_ARRIVAL_PINE', lead: '// ', src: 'RamanFX_ZoneVision_Arrival.pine', dst: ['RamanFX_ZoneStrategy.pine', 'RamanFX_BotView.pine', 'RamanFX_PivotTest.pine'] },
+  { name: 'RFX_OWNER_PINE', lead: '// ', src: 'RamanFX_BotView.pine', dst: ['RamanFX_ZoneVision.pine', 'RamanFX_ZoneVision_Direction.pine'] },
 ];
 export function block(text, name, lead = '// ') {
   const a = text.indexOf(`${lead}==== ${name} BEGIN ====`), e = `${lead}==== ${name} END ====`, b = text.indexOf(e);

@@ -1,5 +1,9 @@
 //+------------------------------------------------------------------+
 //| RamanFX_ZoneVision.mq5 v2.10 (MT5; v1 part = port of the .mq4 1.99)|
+//| v2.16: InpOwnerRules (default true) = the owner's own rules, as   |
+//|  BotView draws them: zones = the whole pause before the move,    |
+//|  broken by a wick; trend lines = two real pivots read off the    |
+//|  closes, kept until a candle closes beyond (broken = faint).     |
 //| See the chart through the ZoneBot's eyes. Uses the SAME zone     |
 //| rules and defaults as RamanFX_ZoneBot so you can spot where      |
 //| the bot disagrees with you (and with the mentor).                |
@@ -46,7 +50,7 @@
 //| highs; kept until a CLOSE beyond; broken = faint up to the break)|
 //+------------------------------------------------------------------+
 #property copyright "RamanFX"
-#property version   "2.15"
+#property version   "2.16"
 #property indicator_chart_window
 #property indicator_buffers 0
 #property indicator_plots   0
@@ -67,6 +71,7 @@ input bool   InpRealLines     = true;   // v2.15 owner's teaching: trend lines b
 input bool   InpRealPivots    = true;   // v2.15: small dots on the REAL peaks (RBD) / valleys (DBR)
 input bool   InpRealPhase     = true;   // v2.15: bottom-left STRUCTURE line: impulse / correction per TF (top-down) + where correction trades end
 input double InpRealRC        = 0.38;   // v2.15: a correction is REAL when it retraces this much of the impulse (owner ~0.5; his marks fit 0.38)
+input bool   InpOwnerRules    = true;   // v2.16 MY RULES (= BotView): zones = the whole pause before the move, broken by a wick; trend lines = two real pivots read off the closes, kept until a candle closes beyond (broken = faint). false = the older zones / lines
 input bool   InpTLTwoPivot    = true;   // Trend lines: the owner structure method (first lower high after the top -> tangent, kept until a close beyond; broken = faint) (false = v2.12 lines)
 input bool   InpArrShow       = true;   // ARRIVAL zone: bold box + tag (its leg-out closed beyond the trend line and removed opposite zones; 2+ = STRONG)
 input bool   InpArrShowRemoved= true;   // Zones the arrival removed: dotted box with an X
@@ -743,7 +748,7 @@ void RqRun()
    ZrRes r; ZrPivot piv[]; ZrLine hist[];
    zrLines(S, r, piv, hist);
    string tfn = RxTfName(m);
-   if(InpRealLines)
+   if(InpRealLines && !InpOwnerRules)                                 // v2.16: with my rules on, the chart shows the line-chart lines instead
      {
       if(r.hasUp) RqDrawLine(S, r.up, RQ_PFX + "up", tfn);
       if(r.hasDn) RqDrawLine(S, r.dn, RQ_PFX + "dn", tfn);
@@ -751,7 +756,7 @@ void RqRun()
       if(r.hasDnX && !(r.hasDn && r.dn.a == r.dnX.a)) RqDrawLine(S, r.dnX, RQ_PFX + "dnx", tfn);
       if(r.hasMom) RqDrawLine(S, r.mom, RQ_PFX + "mom", tfn);
      }
-   if(InpRealPivots)
+   if(InpRealPivots && !InpOwnerRules)
      for(int i = 0; i < ArraySize(piv); i++)
        {
         if(piv[i].bar < 1 || piv[i].bar >= S.n) continue;
@@ -791,7 +796,7 @@ int      gRqTries = 0;
 // the host calls this after RxaTick on every OnCalculate: a full reading when a bar opened on this chart or its HTF
 void RqTick()
   {
-   if(InpRealLines) { ObjectDelete(0, RXA_PFX + "mom"); ObjectDelete(0, RXA_PFX + "momt"); }   // the RFX_STRUCT momentum line replaces Kevin's
+   if(InpRealLines || InpOwnerRules) { ObjectDelete(0, RXA_PFX + "mom"); ObjectDelete(0, RXA_PFX + "momt"); }   // the RFX_STRUCT momentum line replaces Kevin's
    if(!(InpRealLines || InpRealPivots || InpRealPhase)) return;
    int hm = RxHigherTf(RxTfMin(PERIOD_CURRENT));
    datetime t0 = iTime(_Symbol, PERIOD_CURRENT, 0), th = hm > 0 ? iTime(_Symbol, RxTfEnum(hm), 0) : 0;
@@ -1006,7 +1011,8 @@ int OnInit()
    RjA_RmMode = InpRemovalMode; RjA_StrongRun = InpRjAStrongRun; RjA_ArrDepart = InpRjAArrClose; RjA_TouchTF = InpRjATouchTF;
    RjA_ShowTested = InpRjAShowTested; RjA_Adjacent = InpRjAAdjacent; RjA_FlipTL = InpRjAFlipTL; RjA_OppHtfVeto = InpRjAOppHtfVeto;
    RjA_TLTouch = InpRjATLTouches; RjA_NearLine = InpRjANearLine; RjA_FarPips = InpRjFarFromLinePips; RjA_Lens8 = InpRjALens8;
-   gRsHideOld = InpRealLines; RS_RC = InpRealRC;                    // v2.15 the owner's teaching (RFX_STRUCT)
+   gRsHideOld = InpRealLines && !InpOwnerRules; RS_RC = InpRealRC;                    // v2.15 the owner's teaching (RFX_STRUCT)
+   RjO_Owner = InpOwnerRules;                                        // v2.16: the owner's zones + line-chart trend lines (core default false)
    ZvTwoPivot = InpTLTwoPivot;                                       // v2.13: owner trend-line rule (core default false = ZoneBot)
    gRxaT0 = 0; gRxaArmed = false;
    ApplyTheme();

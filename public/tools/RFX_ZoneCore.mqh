@@ -29,7 +29,7 @@
 #ifndef RFX_ZONECORE_MQH
 #define RFX_ZONECORE_MQH
 
-#define RFX_CORE_VER 213
+#define RFX_CORE_VER 216
 
 // ---- Raja v2.1 (A) ----
 // Settings of the Raja v2.1 (A) rules. Plain globals (not inputs) so ZoneBot, which includes this core and never sets
@@ -57,6 +57,8 @@ int    RjA_HUpT = 0, RjA_HDnT = 0;   // the same for the HtfOf(chart) lines (set
 // HTF lines drawn straight between the chart candles holding the HTF anchors (ChartBarIn, the bot's htfBarIndex).
 // false = the v2.12 lines. ZoneVision sets it from InpTLTwoPivot (default true); ZoneBot keeps false (its presets).
 bool   ZvTwoPivot       = false;
+// ---- the owner's own rules (Dec 2026, = tools/stock_scanner/ownerzones.py + linechart.py, what BotView draws) ----
+bool   RjO_Owner        = false;  // zones = the whole pause before the move, broken by a WICK; trend lines = two real pivots off the closes
 // the owner trend-line rule's tunable parameters (= zvTrend.ts ZV fitTol / minSlope / minRise; the arrival engine: RX_FIT_TOL ...)
 double ZvFitTol = 0.05, ZvMinSlope = 0.015, ZvMinRise = 1.0;
 bool   gRsHideOld       = false;  // ZoneVision MT5 InpRealLines: the owner's teaching lines (RFX_STRUCT) replace these lines on the chart TF
@@ -280,8 +282,111 @@ double FindTrap(string s, ENUM_TIMEFRAMES tf, int dir, double prox, double dist,
    return best;
   }
 
+//+------------------------------------------------------------------+
+//| The owner's zones (RjO_Owner) = ownerzones.py detect()           |
+//|  pause  the candle right before the move away + the candles      |
+//|         before it of the same pause (small bodies; a big-bodied  |
+//|         one only when small, overlapping the pause's bodies and  |
+//|         not the second in a row the same way), each clearly      |
+//|         smaller than the move (x 1.2), at most 6                 |
+//|  move   1-4 candles in a row the same way (not pause candles)    |
+//|  edges  near = the pause's bodies, far = the wicks (pause + the  |
+//|         first move candle; at a turn the wick of the candle      |
+//|         before the pause), at most 1.5 ATR tall                  |
+//|  known  when the move has closed; broken by the first WICK       |
+//|         through the far edge                                     |
+//+------------------------------------------------------------------+
+double OzAtr(ENUM_TIMEFRAMES tf, int j) { double a = ATR(tf, j); return a > 0 ? a : ATR(tf, 1); }
+bool   OzPause(string s, ENUM_TIMEFRAMES tf, int j) { double r = Rng(s, tf, j); return r > 0 && Basing(s, tf, j) && r <= 1.3 * OzAtr(tf, j); }
+double OzBLo(string s, ENUM_TIMEFRAMES tf, int j) { return MathMin(SO(s, tf, j), SC(s, tf, j)); }
+double OzBHi(string s, ENUM_TIMEFRAMES tf, int j) { return MathMax(SO(s, tf, j), SC(s, tf, j)); }
+int DetectOwner(string s, ENUM_TIMEFRAMES tf, Zone &out[])
+  {
+   ArrayResize(out, 0);
+   int nb = SBars(s, tf);
+   int bars = MathMin(InpLookback, nb - 9);
+   for(int L = bars; L >= 1; L--)
+     {
+      int dir = CDir(s, tf, L);
+      if(dir == 0 || Rng(s, tf, L) <= 0 || OzPause(s, tf, L)) continue;
+      if(L + 1 < nb && CDir(s, tf, L + 1) == dir && !OzPause(s, tf, L + 1)) continue;   // not the first candle of the move
+      int last = L;
+      while(last - 1 >= 1 && L - (last - 1) < 4 && CDir(s, tf, last - 1) == dir && !OzPause(s, tf, last - 1)) last--;
+      double atr = OzAtr(tf, L);
+      int bEnd = -1, bK = 0; double bProx = 0, bDist = 0, bLr = 0;
+      for(int end = L; end >= last && bEnd < 0; end--)                 // the shortest move clearly bigger than the pause
+        {
+         double mh = -DBL_MAX, ml = DBL_MAX;
+         for(int x = end; x <= L; x++) { mh = MathMax(mh, SH(s, tf, x)); ml = MathMin(ml, SL(s, tf, x)); }
+         double lr = mh - ml, prox = 0, dist = 0;
+         int k = 0;
+         while(k < 6 && L + 1 + k < nb)
+           {
+            int b = L + 1 + k;
+            if(Rng(s, tf, b) * 1.2 > lr) break;
+            if(k > 0 && !OzPause(s, tf, b))
+              {
+               if(Basing(s, tf, b) || Rng(s, tf, b) > 1.0 * atr) break;                        // an oversized candle: a move
+               if(!Basing(s, tf, b - 1) && CDir(s, tf, b - 1) == CDir(s, tf, b)) break;         // two in a row the same way: a move
+               double blo = DBL_MAX, bhi = -DBL_MAX;
+               for(int x = L + 1; x < b; x++) { blo = MathMin(blo, OzBLo(s, tf, x)); bhi = MathMax(bhi, OzBHi(s, tf, x)); }
+               if(OzBHi(s, tf, b) < blo || OzBLo(s, tf, b) > bhi) break;                        // its body is outside the pause's bodies
+              }
+            double px = 0, ds = 0;
+            if(dir > 0)
+              {
+               px = -DBL_MAX; ds = DBL_MAX;
+               for(int x = L + 1; x <= b; x++) { px = MathMax(px, OzBHi(s, tf, x)); ds = MathMin(ds, SL(s, tf, x)); }
+               ds = MathMin(ds, SL(s, tf, L));
+              }
+            else
+              {
+               px = DBL_MAX; ds = -DBL_MAX;
+               for(int x = L + 1; x <= b; x++) { px = MathMin(px, OzBLo(s, tf, x)); ds = MathMax(ds, SH(s, tf, x)); }
+               ds = MathMax(ds, SH(s, tf, L));
+              }
+            if(MathAbs(px - ds) > 1.5 * atr) break;
+            prox = px; dist = ds; k++;
+           }
+         if(k > 0) { bEnd = end; bK = k; bProx = prox; bDist = dist; bLr = lr; }
+        }
+      if(bEnd < 0) continue;
+      int k = bK; double prox = bProx, dist = bDist;
+      int t = L + k + 1;                                               // the candle before the pause: at a turn its wick is the extreme
+      if(t < nb && CDir(s, tf, t) == -dir)
+        {
+         double ext = dir > 0 ? SL(s, tf, t) : SH(s, tf, t);
+         if((dir > 0 ? ext < dist : ext > dist) && MathAbs(prox - ext) <= 1.5 * atr) dist = ext;
+        }
+      double h = MathAbs(prox - dist);
+      if(h <= 0) continue;
+      int sa = bEnd - 1, sa1 = MathMax(sa, 1);
+      double maxBase = 0;
+      for(int x = L + 1; x <= L + k; x++) maxBase = MathMax(maxBase, Rng(s, tf, x));
+      double ratio = maxBase > 0 ? bLr / maxBase : 1.0;
+
+      Zone z; ZeroMemory(z);
+      z.dir = dir; z.prox = prox; z.dist = dist; z.legBar = L; z.baseN = k; z.saBar = sa1; z.legRatio = ratio;
+      z.cont = (L + 1 + k < nb) && CDir(s, tf, L + 1 + k) == dir;
+      z.grade = (ratio >= 2.5 && k <= 3) ? "A" : (ratio >= 1.8 ? "B" : "C");
+      z.gap = MathMax(0.0, dir > 0 ? (SL(s, tf, sa1) - prox) / h : (prox - SH(s, tf, sa1)) / h);
+      z.leg2 = bEnd < L;
+      z.chain = false; z.arrival = false;
+      z.tested = false; z.removed = false; z.removedBar = -1; z.testedBar = -1; z.qual = ""; z.trap = 0; z.trapBar = -1; z.crowded = false;
+      for(int j = sa; j >= 1; j--)
+        {
+         if(dir > 0 ? SL(s, tf, j) < dist : SH(s, tf, j) > dist) { z.removed = true; z.removedBar = j; break; }   // a WICK through the far edge
+         if(!z.tested && (dir > 0 ? SL(s, tf, j) <= prox : SH(s, tf, j) >= prox)) { z.tested = true; z.testedBar = j; }
+        }
+      z.baseEnd = L + k;
+      int n = ArraySize(out); ArrayResize(out, n + 1); out[n] = z;
+     }
+   return ArraySize(out);
+  }
+
 int Detect(string s, ENUM_TIMEFRAMES tf, Zone &out[], bool draw)
   {
+   if(RjO_Owner) return DetectOwner(s, tf, out);
    ArrayResize(out, 0);
    int bars = MathMin(InpLookback, SBars(s, tf) - InpMaxBase - 3);
    for(int L = bars; L >= 2; L--)
@@ -621,6 +726,136 @@ void TwoPivotLines(int bars)
       if(hasLive) ZvAddLine(d, la, lb, lp, lsl, -1);
      }
   }
+//+------------------------------------------------------------------+
+//| The owner's trend lines (RjO_Owner) = linechart.py               |
+//|  swings     read off the CLOSES (the line chart): a zigzag, a    |
+//|             swing counts once price reversed by 2 ATR            |
+//|  pivot      the wick extreme within 2 candles of the swing       |
+//|  real peak  the fall after it CLOSES below the valley before it  |
+//|             before the next peak forms (valleys mirrored)        |
+//|  line       the move starts at the last real valley; its top =   |
+//|             the highest wick since. Pivot 1 = the last swing     |
+//|             peak of the topping area (2.5 ATR; the top itself    |
+//|             when alone), pivot 2 = the next lower REAL peak;     |
+//|             kept until a candle CLOSES beyond it (0.1 ATR)       |
+//+------------------------------------------------------------------+
+int    lcBar[]; double lcP[]; int lcT[]; bool lcReal[];              // the line-chart swings of gTF, oldest first
+double LcAtr(int j) { double a = ATR(gTF, j); return a > 0 ? a : ATR(gTF, 1); }
+double LcC(int j) { return SC(_Symbol, gTF, j); }
+void LcPivots()
+  {
+   ArrayResize(lcBar, 0); ArrayResize(lcP, 0); ArrayResize(lcT, 0); ArrayResize(lcReal, 0);
+   int nb = SBars(_Symbol, gTF);
+   int bars = MathMin(nb - 3, 300);
+   if(bars <= 20) return;
+   int zb[], zt[];
+   int nz = 0;
+   ArrayResize(zb, bars + 2); ArrayResize(zt, bars + 2);
+   int hi = bars, lo = bars, d = 0;
+   for(int j = bars - 1; j >= 1; j--)
+     {
+      double a = LcAtr(j), c = LcC(j);
+      if(c > LcC(hi)) hi = j;
+      if(c < LcC(lo)) lo = j;
+      if(d >= 0 && LcC(hi) - c >= 2.0 * a && hi > j) { zb[nz] = hi; zt[nz] = 1; nz++; d = -1; lo = j; hi = j; }
+      else if(d <= 0 && c - LcC(lo) >= 2.0 * a && lo > j) { zb[nz] = lo; zt[nz] = -1; nz++; d = 1; hi = j; lo = j; }
+     }
+   ArrayResize(lcBar, nz); ArrayResize(lcP, nz); ArrayResize(lcT, nz); ArrayResize(lcReal, nz);
+   for(int i = 0; i < nz; i++)
+     {
+      int b = zb[i], t = zt[i];
+      bool real = false;
+      if(i > 0)
+        {
+         double pv = LcC(zb[i - 1]);
+         int end = i + 2 < nz ? zb[i + 2] : 0;
+         for(int q = b - 1; q > end; q--) if(t > 0 ? LcC(q) < pv : LcC(q) > pv) { real = true; break; }
+        }
+      int wb = b;
+      for(int w = MathMax(1, b - 2); w <= MathMin(nb - 1, b + 2); w++) if(t > 0 ? Hi(w) > Hi(wb) : Lo(w) < Lo(wb)) wb = w;
+      lcBar[i] = wb; lcP[i] = t > 0 ? Hi(wb) : Lo(wb); lcT[i] = t; lcReal[i] = real;
+     }
+  }
+bool LcPast(int d, int b, double pb, double sl, int j)               // a candle CLOSED beyond the line by more than 0.1 ATR
+  {
+   double lv = LineAt(pb, b, sl, j), tol = 0.1 * LcAtr(j);
+   return d > 0 ? LcC(j) < lv - tol : LcC(j) > lv + tol;
+  }
+// the line of side d (-1 over the peaks, +1 under the valleys) of the move between shifts start .. end (start < 0 = the
+// current move: from the last real valley / peak); true = found: a / b / pb / sl, brk = the shift it broke at (-1 = live)
+bool LcLine(int d, int start, int end, int &a, int &b, double &pb, double &sl, int &brk)
+  {
+   int np = ArraySize(lcBar), nb = SBars(_Symbol, gTF);
+   if(start < 0)
+     {
+      start = MathMin(nb - 1, 300);
+      for(int i = np - 1; i >= 0; i--) if(lcT[i] == d && lcReal[i]) { start = lcBar[i]; break; }
+     }
+   if(start - end < 3) return false;
+   int top = start - 1;
+   for(int j = start - 1; j >= end; j--) if(d < 0 ? Hi(j) > Hi(top) : Lo(j) < Lo(top)) top = j;
+   double xt = d < 0 ? Hi(top) : Lo(top), area = 2.5 * LcAtr(top), edge = d < 0 ? xt - area : xt + area;
+   bool hasLive = false, hasLast = false;
+   int la = 0, lb = 0, lbr = -1, pa = 0, pbb = 0, pbr = -1; double lp = 0, lsl = 0, pp = 0, psl = 0;
+   int p1b = top; double p1p = xt;
+   for(int i = 0; i < np; i++)                                        // oldest first
+     {
+      if(lcT[i] != -d || lcBar[i] > top || lcBar[i] < end) continue;
+      if(d < 0 ? lcP[i] >= edge : lcP[i] <= edge)                     // still the topping area: its last peak is pivot 1
+        {
+         if(!hasLive && lcBar[i] < p1b) { p1b = lcBar[i]; p1p = lcP[i]; }
+         continue;
+        }
+      if(hasLive)
+        {
+         if(lbr > 0 && lbr > lcBar[i]) { hasLast = true; pa = la; pbb = lb; pp = lp; psl = lsl; pbr = lbr; hasLive = false; }   // it broke before this peak formed
+         else continue;                                               // the line stands: this peak does not move it
+        }
+      if(!lcReal[i] || p1b <= lcBar[i]) continue;
+      int tb = lcBar[i]; double tp = lcP[i], ts = (tp - p1p) / (p1b - tb);
+      double ab = MathMax(LcAtr(tb), 1e-12);
+      if(MathAbs(tp - p1p) < 1.0 * ab || MathAbs(ts) < 0.015 * ab) continue;                 // near-level: such a line never breaks
+      bool cut = false;
+      for(int j = p1b - 1; j > tb && !cut; j--) if(LcPast(d, tb, tp, ts, j)) cut = true;      // a close beyond it between the pivots
+      if(cut) continue;
+      int br = -1;
+      for(int j = tb - 1; j >= 1; j--) if(LcPast(d, tb, tp, ts, j)) { br = j; break; }
+      hasLive = true; la = p1b; lb = tb; lp = tp; lsl = ts; lbr = br;
+     }
+   if(hasLive) { a = la; b = lb; pb = lp; sl = lsl; brk = lbr; return true; }
+   if(hasLast) { a = pa; b = pbb; pb = pp; sl = psl; brk = pbr; return true; }
+   return false;
+  }
+// TL gets, per side: the line of the current move and of the 3 moves before it (each between two real valleys / peaks
+// in a row); the older ones are normally broken (drawn faint up to the candle that closed beyond them).
+void LcLines()
+  {
+   LcPivots();
+   int np = ArraySize(lcBar);
+   for(int d = -1; d <= 1; d += 2)
+     {
+      int marks[];
+      int nm = 0;
+      ArrayResize(marks, np);
+      for(int i = 0; i < np; i++) if(lcT[i] == d && lcReal[i]) marks[nm++] = lcBar[i];
+      int ua[4];
+      int ub[4];
+      int nu = 0;
+      for(int k = 3; k >= 0; k--)                                     // oldest first, so the newest line is the last of its side in TL
+        {
+         int a = 0, b = 0, brk = -1; double pb = 0, sl = 0;
+         bool ok = false;
+         if(k == 0) ok = LcLine(d, -1, 1, a, b, pb, sl, brk);
+         else if(nm > k) ok = LcLine(d, marks[nm - k - 1], marks[nm - k], a, b, pb, sl, brk);
+         if(!ok) continue;
+         bool dup = false;
+         for(int u = 0; u < nu; u++) if(ua[u] == a && ub[u] == b) dup = true;
+         if(dup) continue;
+         ua[nu] = a; ub[nu] = b; nu++;
+         ZvAddLine(d, a, b, pb, sl, brk);
+        }
+     }
+  }
 // a two-pivot line broken by the last closed candle of its TF: one alert (the line itself is no longer drawn)
 void ZvBreakAlert(int i)
   {
@@ -641,8 +876,9 @@ void Trendlines(string s, ENUM_TIMEFRAMES tf)
    RjA_UpT = 0; RjA_DnT = 0;                                          // Raja v2.1 (A): touches of the newest respected lines
    int bars = MathMin(InpLookback, SBars(_Symbol, gTF) - 20);
    ZigZag(bars);
-   if(ZvTwoPivot) TwoPivotLines(bars);
-   for(int d = -1; d <= 1 && !ZvTwoPivot; d += 2)                     // v2.12 lines (ZvTwoPivot = false)
+   bool two = ZvTwoPivot || RjO_Owner;                                // one line per side + its broken ones (drawn the same way)
+   if(RjO_Owner) LcLines(); else if(ZvTwoPivot) TwoPivotLines(bars);
+   for(int d = -1; d <= 1 && !two; d += 2)                     // v2.12 lines (ZvTwoPivot = false)
      {
       int want = d > 0 ? -1 : 1, prevB = -1, lastA = -1; double prevP = 0;
       for(int k = 0; k < ArraySize(pvBar); k++)
@@ -700,7 +936,7 @@ void Trendlines(string s, ENUM_TIMEFRAMES tf)
          if(gQuiet) break;                                              // research pass: lines are computed, never drawn or alerted
          if(TL[i].dir != d) continue;
          bool keep = i == newest || (!TL[i].conf && !TL[i].removed) || (TL[i].removed && newest >= 0 && TL[i].b > TL[newest].a);
-         if(ZvTwoPivot) { if(TL[i].removed) { ZvBreakAlert(i); if(gTF != CTF) continue; } keep = true; }   // owner rule: this TF's broken line is drawn faint up to the breaking candle
+         if(two) { if(TL[i].removed) { ZvBreakAlert(i); if(gTF != CTF) continue; } keep = true; }   // owner rule: this TF's broken line is drawn faint up to the breaking candle
          if(!keep || shown >= InpTLHistory) continue;
          shown++;
          bool up = d > 0;
@@ -713,7 +949,7 @@ void Trendlines(string s, ENUM_TIMEFRAMES tf)
          double y1 = TL[i].pa; datetime rTouch = 0;
          // higher-timeframe line on this chart: re-anchor it on this chart's own candles - the top-most (bottom-most)
          // candle inside each HTF pivot, then moved so it cuts no candle of this chart (clean, exact touch points)
-         if(gTF != CTF && ZvTwoPivot)                                   // owner rule: straight, chart candles holding the HTF anchors
+         if(gTF != CTF && two)                                          // owner rule: straight, chart candles holding the HTF anchors
            {
             int ca = ChartBarIn(d, TL[i].a), cb = ChartBarIn(d, TL[i].b);
             if(ca >= 0 && cb >= 0 && ca > cb)

@@ -6,6 +6,10 @@
 //|  multi-symbol (InpSymbols), OnTester() custom criterion = avg R x |
 //|  sqrt(trades) - InpOptDDPenalty x max drawdown (docs/MT5_Port_   |
 //|  Notes.md, section ZoneBot).                                     |
+//| v1.67: InpOwnerZones (default true): zones by the owner's rules  |
+//|  (the whole pause before the move, broken by a wick) = ZoneVision |
+//|  2.16 / BotView. false = the v1.66 zones the presets were tested  |
+//|  with. Trend lines and the arrival engine are unchanged.          |
 //| v1.63: ZoneVision 2.00's shared core (RFX_ZoneCore.mqh, keep it   |
 //|  in the same folder). New inputs, all off = v1.62: InpZoneSource  |
 //|  (trade only zones ZoneVision draws / cross-check its export),    |
@@ -46,7 +50,7 @@
 //|   2026.10.17 12:30,USD   (UTC time, currency)                    |
 //+------------------------------------------------------------------+
 #property copyright "RamanFX"
-#property version   "1.66"
+#property version   "1.67"
 
 #include <Trade\Trade.mqh>
 #include <Trade\PositionInfo.mqh>
@@ -204,6 +208,7 @@ input bool      InpZ3NeedRoom    = true;         // Review: Zones 3R: skip when 
 input bool      InpRiskCapNearOnly = true;       // Review R10: pending orders count toward InpMaxOpenRiskPct only within 1 HTF ATR of price
 input int       InpMinScore      = 0;            // Review: minimum odds-enhancer zone score 0-15 (0 = off; shown on zone labels and in the report)
 input string    SepV2            = "-- v2: ZoneVision 2.00 core (all off = v1.62) --"; // -----
+input bool      InpOwnerZones    = true;         // v1.67: my zone rules (the whole pause before the move, broken by a wick) = ZoneVision 2.16 / BotView; false = the older zones (v1.66 and its presets' tests)
 input int       InpZoneSource    = 0;            // v2 zones: 0 = v1.62 internal (default), 1 = trade only zones the shared ZoneVision core also draws (chart symbol), 2 = 1 + live cross-check with ZoneVision's export (InpExportGV)
 input double    InpMinConsensus  = 0;            // v2 gate: skip a zone whose mentor consensus (0-100) is below this (0 = off)
 input int       InpMinVerdict    = 0;            // v2 gate: 0 = any, 1 = B or better, 2 = A or better, 3 = A+ only (as ZoneVision InpAlertMinVerdict)
@@ -770,6 +775,7 @@ BotMode gMode = MODE_APPROVE;                                          // the te
 double   gStartBal = 0; datetime gTestStart = 0;                       // tester: balance and time at the start, for the backtest report
 int OnInit()
   {
+   RjO_Owner = InpOwnerZones;                                         // v1.67: the shared core reads the same zone rule
    gMode = InTester() ? MODE_AUTO : InpMode;
    gHedging = (ENUM_ACCOUNT_MARGIN_MODE)AccountInfoInteger(ACCOUNT_MARGIN_MODE) == ACCOUNT_MARGIN_MODE_RETAIL_HEDGING;
    if(!gHedging)
@@ -1398,51 +1404,132 @@ int ChannelState(string s, int tf, KLine &L[], int dir, double price)
 // ZoneVision's Detect(), line for line (same inputs and defaults); the extra fields the bot needs are computed
 // on the side and never filter a zone out.
 bool EmotionalB(string s, int tf, int i) { double a = BATR(s, tf, 14, i + 1); return a > 0 && RngB(s, tf, i) > InpEmoATR * a; }
+// The owner's zone whose move away starts at candle L (RFX_ZoneCore DetectOwner, on the bot's own bar accessors):
+// the whole pause before the move (near edge = its bodies, far edge = the wicks), the move = 1-4 candles in a row.
+double OzAtrB(string s, int tf, int j) { double a = BATR(s, tf, 14, j); return a > 0 ? a : BATR(s, tf, 14, 1); }
+bool   OzPauseB(string s, int tf, int j) { double r = RngB(s, tf, j); return r > 0 && BasingB(s, tf, j) && r <= 1.3 * OzAtrB(s, tf, j); }
+double OzLoB(string s, int tf, int j) { return MathMin(BOpen(s, tf, j), BClose(s, tf, j)); }
+double OzHiB(string s, int tf, int j) { return MathMax(BOpen(s, tf, j), BClose(s, tf, j)); }
+bool OwnerZoneB(string s, int tf, int L, int &dir, int &k, int &sa, int &saRaw, double &prox, double &dist, double &ratio, double &maxBase, bool &cont, bool &leg2)
+  {
+   int nb = BCount(s, tf);
+   if(L + 9 > nb) return false;
+   dir = CDirB(s, tf, L);
+   if(dir == 0 || RngB(s, tf, L) <= 0 || OzPauseB(s, tf, L)) return false;
+   if(L + 1 < nb && CDirB(s, tf, L + 1) == dir && !OzPauseB(s, tf, L + 1)) return false;   // not the first candle of the move
+   int last = L;
+   while(last - 1 >= 1 && L - (last - 1) < 4 && CDirB(s, tf, last - 1) == dir && !OzPauseB(s, tf, last - 1)) last--;
+   double atr = OzAtrB(s, tf, L), bLr = 0;
+   int bEnd = -1;
+   for(int end = L; end >= last && bEnd < 0; end--)                    // the shortest move clearly bigger than the pause
+     {
+      double mh = -DBL_MAX, ml = DBL_MAX;
+      for(int x = end; x <= L; x++) { mh = MathMax(mh, BHigh(s, tf, x)); ml = MathMin(ml, BLow(s, tf, x)); }
+      double lr = mh - ml, p0 = 0, d0 = 0;
+      int n = 0;
+      while(n < 6 && L + 1 + n < nb)
+        {
+         int b = L + 1 + n;
+         if(RngB(s, tf, b) * 1.2 > lr) break;
+         if(n > 0 && !OzPauseB(s, tf, b))
+           {
+            if(BasingB(s, tf, b) || RngB(s, tf, b) > 1.0 * atr) break;
+            if(!BasingB(s, tf, b - 1) && CDirB(s, tf, b - 1) == CDirB(s, tf, b)) break;
+            double blo = DBL_MAX, bhi = -DBL_MAX;
+            for(int x = L + 1; x < b; x++) { blo = MathMin(blo, OzLoB(s, tf, x)); bhi = MathMax(bhi, OzHiB(s, tf, x)); }
+            if(OzHiB(s, tf, b) < blo || OzLoB(s, tf, b) > bhi) break;
+           }
+         double px = 0, ds = 0;
+         if(dir > 0)
+           {
+            px = -DBL_MAX; ds = DBL_MAX;
+            for(int x = L + 1; x <= b; x++) { px = MathMax(px, OzHiB(s, tf, x)); ds = MathMin(ds, BLow(s, tf, x)); }
+            ds = MathMin(ds, BLow(s, tf, L));
+           }
+         else
+           {
+            px = DBL_MAX; ds = -DBL_MAX;
+            for(int x = L + 1; x <= b; x++) { px = MathMin(px, OzLoB(s, tf, x)); ds = MathMax(ds, BHigh(s, tf, x)); }
+            ds = MathMax(ds, BHigh(s, tf, L));
+           }
+         if(MathAbs(px - ds) > 1.5 * atr) break;
+         p0 = px; d0 = ds; n++;
+        }
+      if(n > 0) { bEnd = end; k = n; prox = p0; dist = d0; bLr = lr; }
+     }
+   if(bEnd < 0) return false;
+   int t = L + k + 1;                                                  // the candle before the pause: at a turn its wick is the extreme
+   if(t < nb && CDirB(s, tf, t) == -dir)
+     {
+      double ext = dir > 0 ? BLow(s, tf, t) : BHigh(s, tf, t);
+      if((dir > 0 ? ext < dist : ext > dist) && MathAbs(prox - ext) <= 1.5 * atr) dist = ext;
+     }
+   maxBase = 0;
+   for(int x = L + 1; x <= L + k; x++) maxBase = MathMax(maxBase, RngB(s, tf, x));
+   ratio = maxBase > 0 ? bLr / maxBase : 1.0;
+   cont = (L + 1 + k < nb) && CDirB(s, tf, L + 1 + k) == dir;
+   leg2 = bEnd < L;
+   saRaw = bEnd - 1; sa = MathMax(saRaw, 1);
+   return true;
+  }
 int DetectZones(string s, int tf, BZone &out[])
   {
    ArrayResize(out, 0);
    int bars = MathMin(InpLookback, BCount(s, tf) - InpMaxBase - 3);
-   for(int L = bars; L >= 2; L--)
+   for(int L = bars; L >= 1; L--)
      {
-      double lr = RngB(s, tf, L);
-      if(lr <= 0 || BasingB(s, tf, L)) continue;
-      int dir = CDirB(s, tf, L);
-      if(dir == 0) continue;
-      int k = 0; double maxBase = 0;
-      while(k < InpMaxBase && BasingB(s, tf, L + 1 + k)) { maxBase = MathMax(maxBase, RngB(s, tf, L + 1 + k)); k++; }
-      if(k == 0 || maxBase <= 0) continue;
-      double ratio = lr / maxBase;
-      if(ratio < InpMinLegRatio) continue;
-      int legIn = CDirB(s, tf, L + 1 + k);
-      bool cont = (legIn == dir);
-      double prox = 0, dist = 0;
-      if(dir > 0)
+      double lr = RngB(s, tf, L), prox = 0, dist = 0, ratio = 0, maxBase = 0, h = 0;
+      int dir = 0, k = 0, sa = L - 1, saRaw = L - 1;
+      bool cont = false, leg2o = false;
+      if(InpOwnerZones)                                               // v1.67: the owner's zones (= ZoneVision 2.16 / BotView)
         {
-         prox = -DBL_MAX; dist = DBL_MAX;
-         for(int b = L + 1; b <= L + k; b++) { prox = MathMax(prox, MathMax(BOpen(s, tf, b), BClose(s, tf, b))); dist = MathMin(dist, BLow(s, tf, b)); }
-         dist = MathMin(dist, BLow(s, tf, L));
+         if(!OwnerZoneB(s, tf, L, dir, k, sa, saRaw, prox, dist, ratio, maxBase, cont, leg2o)) continue;
+         h = MathAbs(prox - dist);
+         if(h <= 0) continue;
         }
       else
         {
-         prox = DBL_MAX; dist = -DBL_MAX;
-         for(int b = L + 1; b <= L + k; b++) { prox = MathMin(prox, MathMin(BOpen(s, tf, b), BClose(s, tf, b))); dist = MathMax(dist, BHigh(s, tf, b)); }
-         dist = MathMax(dist, BHigh(s, tf, L));
+         if(L < 2 || lr <= 0 || BasingB(s, tf, L)) continue;
+         dir = CDirB(s, tf, L);
+         if(dir == 0) continue;
+         while(k < InpMaxBase && BasingB(s, tf, L + 1 + k)) { maxBase = MathMax(maxBase, RngB(s, tf, L + 1 + k)); k++; }
+         if(k == 0 || maxBase <= 0) continue;
+         ratio = lr / maxBase;
+         if(ratio < InpMinLegRatio) continue;
+         cont = (CDirB(s, tf, L + 1 + k) == dir);
+         if(dir > 0)
+           {
+            prox = -DBL_MAX; dist = DBL_MAX;
+            for(int b = L + 1; b <= L + k; b++) { prox = MathMax(prox, MathMax(BOpen(s, tf, b), BClose(s, tf, b))); dist = MathMin(dist, BLow(s, tf, b)); }
+            dist = MathMin(dist, BLow(s, tf, L));
+           }
+         else
+           {
+            prox = DBL_MAX; dist = -DBL_MAX;
+            for(int b = L + 1; b <= L + k; b++) { prox = MathMin(prox, MathMin(BOpen(s, tf, b), BClose(s, tf, b))); dist = MathMax(dist, BHigh(s, tf, b)); }
+            dist = MathMax(dist, BHigh(s, tf, L));
+           }
+         h = MathAbs(prox - dist);
+         double atr = BATR(s, tf, 14, L);
+         if(h <= 0) continue;
+         if(atr > 0 && h > InpMaxZoneATR * atr) continue;
+         if((dir > 0 && BLow(s, tf, sa) <= prox) || (dir < 0 && BHigh(s, tf, sa) >= prox)) continue;
         }
-      double h = MathAbs(prox - dist);
-      double atr = BATR(s, tf, 14, L);
-      if(h <= 0) continue;
-      if(atr > 0 && h > InpMaxZoneATR * atr) continue;
-      int sa = L - 1;
-      if((dir > 0 && BLow(s, tf, sa) <= prox) || (dir < 0 && BHigh(s, tf, sa) >= prox)) continue;
 
       BZone z;
       z.dir = dir; z.prox = prox; z.dist = dist; z.legBar = L; z.baseN = k; z.saBar = sa; z.legRatio = ratio; z.cont = cont;
       z.grade = (ratio >= 2.5 && k <= 3) ? "A" : (ratio >= 1.8 ? "B" : "C");
       z.gap = dir > 0 ? (BLow(s, tf, sa) - prox) / h : (prox - BHigh(s, tf, sa)) / h;
       z.leg2 = sa >= 1 && !BasingB(s, tf, sa) && CDirB(s, tf, sa) == dir && RngB(s, tf, sa) >= maxBase * InpMinLegRatio;
+      if(InpOwnerZones) { z.gap = MathMax(0.0, z.gap); z.leg2 = leg2o; }
       z.chain = false; z.arrival = false;
       z.tested = false; z.removed = false; z.removedBar = -1; z.testedBar = -1; z.trap = 0; z.trapBar = -1; z.crowded = false;
-      for(int j = sa - 1; j >= 1; j--)
+      for(int j = saRaw; j >= 1 && InpOwnerZones; j--)                // the owner's zones: the first WICK through the far edge breaks it
+        {
+         if(dir > 0 ? BLow(s, tf, j) < dist : BHigh(s, tf, j) > dist) { z.removed = true; z.removedBar = j; break; }
+         if(!z.tested && (dir > 0 ? BLow(s, tf, j) <= prox : BHigh(s, tf, j) >= prox)) { z.tested = true; z.testedBar = j; }
+        }
+      for(int j = sa - 1; j >= 1 && !InpOwnerZones; j--)
         {
          if(dir > 0)
            {

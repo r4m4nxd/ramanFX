@@ -51,15 +51,15 @@ export const TOOLS: Tool[] = [
     ],
   },
   {
-    id: 'zv5', platform: 'mt5', name: 'ZoneVision', version: '2.15', kind: 'Indicator',
-    purpose: 'Draws the zones, trendlines, Direction box and mentor grades exactly as the ZoneBot sees them. 2.15: the owner\'s teaching - trend lines between REAL pivots (ends of real corrections), red dashed momentum lines, impulse / correction per TF; 2.14: trend lines: owner\'s structure method; ARRIVAL zones with weak zones, realignment area, stop rule, TP / ceiling and lower-TF confirmation + alerts, the same engine as the Telegram bot. Never trades.',
+    id: 'zv5', platform: 'mt5', name: 'ZoneVision', version: '2.16', kind: 'Indicator',
+    purpose: '2.16: MY RULES (input \'My rules\', on by default) - the same zones and trend lines as BotView: a zone is the whole pause before the move and is broken by a wick; trend lines join two real pivots read off the closes and stay until a candle closes beyond them. Switch it off for the older zones / lines. Draws the zones, trendlines, Direction box and mentor grades exactly as the ZoneBot sees them. 2.15: the owner\'s teaching - trend lines between REAL pivots (ends of real corrections), red dashed momentum lines, impulse / correction per TF; 2.14: trend lines: owner\'s structure method; ARRIVAL zones with weak zones, realignment area, stop rule, TP / ceiling and lower-TF confirmation + alerts, the same engine as the Telegram bot. Never trades.',
     files: [{ file: 'RamanFX_ZoneVision.mq5' }, { file: 'RFX_ZoneCore.mqh', note: 'shared core, same folder' }],
     install: [
       'MT5: File → Open Data Folder → MQL5 → Indicators.',
       'Put RamanFX_ZoneVision.mq5 and RFX_ZoneCore.mqh in that same folder.',
       mt5Compile,
       'Drag it onto a chart → Inputs → Load → pick a template (Raja first).',
-      'Updating to 2.15: copy BOTH files again (the core changed), compile, re-attach.',
+      'Updating to 2.16: copy BOTH files again (the core changed), compile, re-attach.',
       "2.15: the owner's teaching (Train page marks): REAL pivots = the end of a real correction (back ~38-50% of the impulse or to the base that started it; dots on the chart), trend lines between them (the extreme is pivot 1 unless an impulse leaves it; kept until a close beyond it, re-anchored while the structure continues), red dashed MOMENTUM line out of an impulse, and a bottom-left STRUCTURE line: impulse / correction per TF top-down with where correction trades end. Inputs InpRealLines / InpRealPivots / InpRealPhase / InpRealRC (off = the 2.14 lines).",
       "2.14: trend lines: owner's structure method (the top is not a pivot; first lower high after it -> tangent over the later lower highs, clean anchors; kept until a candle closes beyond it, then faint up to the break).",
     ],
@@ -78,8 +78,8 @@ export const TOOLS: Tool[] = [
     guide: { to: '/bot-guide?t=vision', label: 'ZoneVision guide' },
   },
   {
-    id: 'bot5', platform: 'mt5', name: 'ZoneBot', version: '1.66', kind: 'Expert Advisor', demoOnly: true,
-    purpose: "Expert Advisor built from your mentor's rules: fresh zones with the HTF trend, 1% risk, always a stop. Needs a hedging account for the hedging presets.",
+    id: 'bot5', platform: 'mt5', name: 'ZoneBot', version: '1.67', kind: 'Expert Advisor', demoOnly: true,
+    purpose: "1.67: zones by MY RULES (input InpOwnerZones, on by default; the whole pause before the move, broken by a wick). The presets were tested with the older zones: switch it off to reproduce those tests. Expert Advisor built from your mentor's rules: fresh zones with the HTF trend, 1% risk, always a stop. Needs a hedging account for the hedging presets.",
     files: [{ file: 'RamanFX_ZoneBot.mq5' }, { file: 'RFX_ZoneCore.mqh', note: 'shared core, same folder' }],
     install: [
       'MT5: File → Open Data Folder → MQL5 → Experts.',
@@ -216,15 +216,15 @@ export const TOOLS: Tool[] = [
 
   // ─── TradingView ────────────────────────────────────────────────────
   {
-    id: 'zvtv', platform: 'tv', name: 'ZoneVision', version: '2.14', kind: 'Indicator',
-    purpose: 'Port of the MT5 ZoneVision: same zones, trendlines (2.14: trend lines: owner\'s structure method), HTF trend, mentor lenses, potential trades and alerts. ARRIVAL zones: add ZoneVision Arrival.',
+    id: 'zvtv', platform: 'tv', name: 'ZoneVision', version: '2.15', kind: 'Indicator',
+    purpose: '2.15: MY RULES (input \'My rules\', on by default) - the same zones and trend lines as BotView. Port of the MT5 ZoneVision: same zones, trendlines (2.14: trend lines: owner\'s structure method), HTF trend, mentor lenses, potential trades and alerts. ARRIVAL zones: add ZoneVision Arrival.',
     files: [{ file: 'RamanFX_ZoneVision.pine' }],
     install: pineSteps('ZoneVision'),
     guide: { to: '/bot-guide?t=vision', label: 'ZoneVision guide' },
   },
   {
-    id: 'zvdirtv', platform: 'tv', name: 'ZoneVision Direction', version: '2.14', kind: 'Indicator',
-    purpose: 'Companion of ZoneVision: the top-down Direction box, Raja curve 25 / 50 / 75, the WOW ladder and Direction alerts.',
+    id: 'zvdirtv', platform: 'tv', name: 'ZoneVision Direction', version: '2.15', kind: 'Indicator',
+    purpose: '2.15: reads the zones and trend lines by MY RULES (input \'My rules\', on by default), as ZoneVision 2.15. Companion of ZoneVision: the top-down Direction box, Raja curve 25 / 50 / 75, the WOW ladder and Direction alerts.',
     files: [{ file: 'RamanFX_ZoneVision_Direction.pine' }],
     install: pineSteps('ZoneVision'),
   },
@@ -240,8 +240,8 @@ export const TOOLS: Tool[] = [
     guide: { to: '/bot-guide?t=vision', label: 'ZoneVision guide' },
   },
   {
-    id: 'botviewtv', platform: 'tv', name: 'BotView', version: '1.8', kind: 'Indicator',
-    purpose: "The MT5 BotView for TradingView: the bot's own zones and trend lines, computed on the chart with the bot's engine. Nearest zones each side (fresh / tested), the next higher timeframe's nearest zone and lines, the ARRIVAL zone marked, one alert for a new arrival. 1.8: broken trend lines stay on the chart, dotted. 1.7: the trend lines of the two bigger timeframes on every chart. 1.5: the owner's zones (the whole pause before the move, ended by a wick) with an option to hide the small ones that removed nothing. 1.4: trend lines by the owner's line-chart rule (the bot's own) - the top is never a pivot, the line joins the first lower peak and the next lower real one and is kept until a candle closes beyond it; one lower peak only = the red momentum line.",
+    id: 'botviewtv', platform: 'tv', name: 'BotView', version: '1.9', kind: 'Indicator',
+    purpose: "1.9: the zone and trend-line engine is checked candle by candle against the bot; trend lines follow the bot's current rule (double tops handled, a close a hair beyond a line is a touch). The MT5 BotView for TradingView: the bot's own zones and trend lines, computed on the chart with the bot's engine. Nearest zones each side (fresh / tested), the next higher timeframe's nearest zone and lines, the ARRIVAL zone marked, one alert for a new arrival. 1.8: broken trend lines stay on the chart, dotted. 1.7: the trend lines of the two bigger timeframes on every chart. 1.5: the owner's zones (the whole pause before the move, ended by a wick) with an option to hide the small ones that removed nothing. 1.4: trend lines by the owner's line-chart rule (the bot's own) - the top is never a pivot, the line joins the first lower peak and the next lower real one and is kept until a candle closes beyond it; one lower peak only = the red momentum line.",
     files: [{ file: 'RamanFX_BotView.pine' }],
     install: [
       ...pineSteps('BotView', false),
