@@ -229,7 +229,7 @@ export const TOOLS: Tool[] = [
   // ─── TradingView ────────────────────────────────────────────────────
   {
     id: 'zvtv', platform: 'tv', name: 'ZoneVision', version: '2.15', kind: 'Indicator',
-    purpose: '2.15: MY RULES (input \'My rules\', on by default) - the same zones and trend lines as BotView. Port of the MT5 ZoneVision: same zones, trendlines (2.14: trend lines: owner\'s structure method), HTF trend, mentor lenses, potential trades and alerts. ARRIVAL zones: add ZoneVision Arrival.',
+    purpose: '2.15: MY RULES - the same zones and trend lines as BotView (a zone is the whole pause before the move, broken by a wick; trend lines join two real pivots read off the closes). They replace the older zone and line rules here: TradingView limits a script\'s size, both did not fit. Port of the MT5 ZoneVision: same zones, trendlines (2.14: trend lines: owner\'s structure method), HTF trend, mentor lenses, potential trades and alerts. ARRIVAL zones: add ZoneVision Arrival.',
     files: [{ file: 'RamanFX_ZoneVision.pine' }],
     install: pineSteps('ZoneVision'),
     guide: { to: '/bot-guide?t=vision', label: 'ZoneVision guide' },
