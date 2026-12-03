@@ -1,8 +1,8 @@
 # FX backtest: do the live forex rules make money?
 
-Generated 2026-11-03T07:32:25Z by `tools/fx_scanner/fx_backtest.py` on OANDA practice history.
+Generated 2026-12-03T11:58:59Z by `tools/fx_scanner/fx_backtest.py` on OANDA practice history.
 
-Test period 2005-11-18T12:00 .. 2026-11-03T00:00 (forex time), in-sample = signals before 2020-07-20T15:36 (older 70%), out-of-sample after. 115 instruments, 3563453 H4 evaluations.
+Test period 2005-11-18T12:00 .. 2026-12-03T04:00 (forex time), in-sample = signals before 2020-08-10T18:24 (older 70%), out-of-sample after. 115 instruments, 3056389 H4 evaluations, PARTIAL (time budget hit).
 
 ## Verdict
 
@@ -15,9 +15,9 @@ R = profit in units of the planned risk (entry to stop). Expectancy = average R 
 | variant | signals | trades | fill | win | avg R | PF | max DD R | lose streak | 95% CI exp. R | IS exp. (n) | OOS exp. (n) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | (a) full rules | 0 | 0 | - | - | - | - | 0.0 | 0 | - | - (0) | - (0) |
-| (b) without top-down nesting | 70 | 52 | 74% | 15% | -0.38 | 0.56 | 23.8 | 10 | -0.77..+0.06 | -0.58 (38) | +0.18 (14) |
+| (b) without top-down nesting | 59 | 43 | 73% | 12% | -0.56 | 0.36 | 24.6 | 14 | -0.90..-0.17 | -0.65 (33) | -0.29 (10) |
 | (c) without spread filter | 0 | 0 | - | - | - | - | 0.0 | 0 | - | - (0) | - (0) |
-| (e) without nesting + spread | 113 | 88 | 78% | 15% | -0.40 | 0.53 | 37.6 | 15 | -0.69..-0.08 | -0.51 (67) | -0.06 (21) |
+| (e) without nesting + spread | 98 | 77 | 79% | 13% | -0.48 | 0.45 | 42.3 | 18 | -0.77..-0.16 | -0.61 (60) | -0.02 (17) |
 | (d) watchlist majors only | 0 | 0 | - | - | - | - | 0.0 | 0 | - | - (0) | - (0) |
 
 ## Full rules by class
@@ -64,33 +64,33 @@ Not financial advice. Past results do not guarantee future results.
 
 ## Experiments: the `loose` rules with ONE change each
 
-Bases (in-sample / out-of-sample trades): `current` 0 / 0, `no_nesting` 38 / 14, `loose` 67 / 21. The strictest base with >= 150 in-sample trades (else the one with the most trades) is the baseline: `loose`. Every base's matrix: `public/learn/fx_experiments_all.json`.
+Bases (in-sample / out-of-sample trades): `current` 0 / 0, `no_nesting` 33 / 10, `loose` 60 / 17. The strictest base with >= 150 in-sample trades (else the one with the most trades) is the baseline: `loose`. Every base's matrix: `public/learn/fx_experiments_all.json`.
 
 Written to `public/learn/fx_experiments.json` for the auto-learner (`tools/learn/learner.py`), which adopts a variant only when it beats the baseline in BOTH halves and out of sample. Signals are computed once per H4 close and shared; a variant only filters them / changes the order plan and re-runs the fill / exit simulation (same bid / ask fills, spread, stop-first rules as above). R x size for the half-size variants. IS = signals before the split, OOS = after.
 
 | variant | group | IS n | IS exp. R | OOS n | OOS exp. R | OOS 95% CI | OOS - base | OOS PF | OOS max DD R | avg MFE R | avg MAE R | avg bars |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| loose | baseline | 67 | -0.51 | 21 | -0.06 | -0.69..+0.75 | - | 0.92 | 6.0 | 1.50 | 0.88 | 16.4 |
-| be_1r | exit | 67 | -0.33 | 21 | +0.23 | -0.42..+0.98 | +0.29 | 1.48 | 4.0 | 1.46 | 0.74 | 12.5 |
-| be_2r | exit | 67 | -0.44 | 21 | +0.09 | -0.58..+0.85 | +0.14 | 1.14 | 6.0 | 1.46 | 0.78 | 14.2 |
-| be_struct | exit | 67 | -0.44 | 21 | +0.08 | -0.57..+0.84 | +0.14 | 1.13 | 5.2 | 1.46 | 0.74 | 14.5 |
-| time_stop | exit | 67 | -0.49 | 21 | -0.07 | -0.70..+0.70 | -0.02 | 0.90 | 7.5 | 1.40 | 0.85 | 15.1 |
-| tp_fixed3 | exit | 64 | -0.44 | 21 | -0.05 | -0.62..+0.71 | +0.01 | 0.94 | 6.0 | 1.42 | 0.86 | 13.3 |
+| loose | baseline | 60 | -0.61 | 17 | -0.02 | -0.82..+0.91 | - | 0.97 | 5.8 | 1.57 | 0.93 | 12.0 |
+| be_1r | exit | 60 | -0.43 | 17 | -0.05 | -0.59..+0.57 | -0.03 | 0.89 | 4.0 | 1.27 | 0.72 | 8.7 |
+| be_2r | exit | 60 | -0.56 | 17 | +0.15 | -0.64..+1.06 | +0.18 | 1.26 | 5.0 | 1.52 | 0.80 | 9.2 |
+| be_struct | exit | 60 | -0.52 | 17 | +0.14 | -0.64..+1.03 | +0.16 | 1.23 | 4.4 | 1.52 | 0.77 | 9.7 |
+| time_stop | exit | 60 | -0.59 | 17 | -0.04 | -0.82..+0.86 | -0.02 | 0.94 | 6.5 | 1.45 | 0.89 | 10.3 |
+| tp_fixed3 | exit | 59 | -0.53 | 17 | -0.06 | -0.77..+0.88 | -0.03 | 0.92 | 5.0 | 1.43 | 0.90 | 11.3 |
 | tp_zone | exit | 0 | - | 0 | - | - | - | - | 0.0 | - | - | - |
-| fresh_body | freshness | 67 | -0.51 | 21 | -0.06 | -0.69..+0.75 | +0.00 | 0.92 | 6.0 | 1.50 | 0.88 | 16.4 |
-| fresh_depth25 | freshness | 67 | -0.51 | 21 | -0.06 | -0.69..+0.75 | +0.00 | 0.92 | 6.0 | 1.50 | 0.88 | 16.4 |
-| cont_off | continuation | 41 | -0.42 | 14 | +0.17 | -0.77..+1.31 | +0.23 | 1.24 | 5.0 | 1.69 | 0.83 | 17.0 |
-| cont_nested | continuation | 41 | -0.42 | 14 | +0.17 | -0.77..+1.31 | +0.23 | 1.24 | 5.0 | 1.69 | 0.83 | 17.0 |
-| cont_htf | continuation | 53 | -0.38 | 17 | -0.04 | -0.81..+0.88 | +0.02 | 0.95 | 7.0 | 1.64 | 0.86 | 17.2 |
-| stop_atr | stop | 66 | -0.50 | 21 | -0.06 | -0.69..+0.75 | +0.00 | 0.92 | 6.0 | 1.50 | 0.88 | 16.4 |
-| arrive_stair | filter | 13 | -0.35 | 7 | +1.36 | -0.13..+3.01 | +1.42 | 4.17 | 1.0 | 2.53 | 0.77 | 23.7 |
-| curve_top3 | filter | 67 | -0.51 | 21 | -0.06 | -0.69..+0.75 | +0.00 | 0.92 | 6.0 | 1.50 | 0.88 | 16.4 |
-| cancel_50 | filter | 52 | -0.67 | 20 | -0.01 | -0.67..+0.81 | +0.05 | 0.99 | 6.0 | 1.51 | 0.88 | 15.8 |
-| volreg_half | size | 67 | -0.51 | 21 | -0.06 | -0.69..+0.75 | +0.00 | 0.92 | 6.0 | 1.50 | 0.88 | 16.4 |
-| ct_half | size | 67 | -0.51 | 21 | -0.06 | -0.69..+0.75 | +0.00 | 0.92 | 6.0 | 1.50 | 0.88 | 16.4 |
-| split_entry | size | 67 | -0.53 | 21 | +0.03 | -0.77..+0.96 | +0.08 | 1.03 | 6.0 | 1.50 | 0.88 | 16.4 |
+| fresh_body | freshness | 60 | -0.61 | 17 | -0.02 | -0.82..+0.91 | +0.00 | 0.97 | 5.8 | 1.57 | 0.93 | 12.0 |
+| fresh_depth25 | freshness | 60 | -0.61 | 17 | -0.02 | -0.82..+0.91 | +0.00 | 0.97 | 5.8 | 1.57 | 0.93 | 12.0 |
+| cont_off | continuation | 38 | -0.50 | 11 | +0.20 | -0.72..+1.60 | +0.23 | 1.28 | 4.0 | 1.72 | 0.89 | 8.8 |
+| cont_nested | continuation | 38 | -0.50 | 11 | +0.20 | -0.72..+1.60 | +0.23 | 1.28 | 4.0 | 1.72 | 0.89 | 8.8 |
+| cont_htf | continuation | 49 | -0.52 | 13 | +0.02 | -1.00..+1.26 | +0.04 | 1.02 | 6.0 | 1.78 | 0.91 | 11.7 |
+| stop_atr | stop | 60 | -0.61 | 17 | -0.02 | -0.82..+0.91 | +0.00 | 0.97 | 5.8 | 1.57 | 0.93 | 12.0 |
+| arrive_stair | filter | 10 | -0.15 | 7 | +0.93 | -0.52..+2.82 | +0.96 | 2.63 | 2.0 | 2.27 | 0.94 | 12.0 |
+| curve_top3 | filter | 60 | -0.61 | 17 | -0.02 | -0.82..+0.91 | +0.00 | 0.97 | 5.8 | 1.57 | 0.93 | 12.0 |
+| cancel_50 | filter | 47 | -0.83 | 16 | +0.04 | -0.81..+1.07 | +0.06 | 1.05 | 5.0 | 1.59 | 0.92 | 10.9 |
+| volreg_half | size | 60 | -0.61 | 17 | -0.02 | -0.82..+0.91 | +0.00 | 0.97 | 5.8 | 1.57 | 0.93 | 12.0 |
+| ct_half | size | 60 | -0.61 | 17 | -0.02 | -0.82..+0.91 | +0.00 | 0.97 | 5.8 | 1.57 | 0.93 | 12.0 |
+| split_entry | size | 60 | -0.68 | 17 | +0.10 | -0.87..+1.19 | +0.13 | 1.13 | 5.1 | 1.57 | 0.93 | 12.0 |
 
-`loose` trades (88): MFE R p25 / p50 / p75 / p90 = 0.00 / 0.60 / 2.19 / 3.19; MAE R = 1.00 / 1.00 / 1.00 / 1.00 (MAE positive = against the trade).
+`loose` trades (77): MFE R p25 / p50 / p75 / p90 = 0.00 / 0.53 / 1.94 / 3.02; MAE R = 1.00 / 1.00 / 1.00 / 1.00 (MAE positive = against the trade).
 
 ### `current` (baseline)
 
