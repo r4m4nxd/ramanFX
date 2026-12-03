@@ -1334,7 +1334,28 @@ bool RjA_HideTested(ENUM_TIMEFRAMES tf, Zone &z)
    return n < 1 || n > RjA_TouchCap(tf);
   }
 
-// The N zones closest to price, mentor style: light fill, solid border, prices at the right edge.
+// 2.21 (owner: tags must not stack): the pixel boxes of the tags drawn so far. A tag that would sit on another one (anchors within 12 px in
+// height, widths overlapping, about 6 px per character) is skipped. The zone engine's and the lens tags are the base (TagSetBase); the model's
+// reversal-zone tags come after and are rebuilt on every model redraw (TagKeepBase). Display only.
+int gTagX[], gTagY[], gTagW[];
+int gTagBase = 0;
+void TagReset() { ArrayResize(gTagX, 0); ArrayResize(gTagY, 0); ArrayResize(gTagW, 0); gTagBase = 0; }
+void TagSetBase() { gTagBase = ArraySize(gTagX); }
+void TagKeepBase() { int n = MathMin(gTagBase, ArraySize(gTagX)); ArrayResize(gTagX, n); ArrayResize(gTagY, n); ArrayResize(gTagW, n); }
+bool TagFree(datetime t, double p, string txt)
+  {
+   int x = 0, y = 0;
+   if(!ChartTimePriceToXY(0, 0, t, p, x, y)) return true;          // no chart (tester / not ready): never hide a tag on a guess
+   int w = StringLen(txt) * 6 + 4, n = ArraySize(gTagX);
+   for(int i = 0; i < n; i++)
+      if(MathAbs(gTagY[i] - y) < 12 && x < gTagX[i] + gTagW[i] && gTagX[i] < x + w) return false;
+   if(n > 400) return true;
+   ArrayResize(gTagX, n + 1); ArrayResize(gTagY, n + 1); ArrayResize(gTagW, n + 1);
+   gTagX[n] = x; gTagY[n] = y; gTagW[n] = w;
+   return true;
+  }
+
+// The N zones closest to price, mentor style: light fill, thin border, prices at the right edge.
 void DrawZones(Zone &zs[], bool htf)
   {
    ENUM_TIMEFRAMES tf = htf ? HtfOf(CTF) : CTF;
@@ -1349,6 +1370,7 @@ void DrawZones(Zone &zs[], bool htf)
       if(!htf && RjC_OnlyQual() && !zs[i].chain && !zs[i].removed) continue;
       if(!htf && TooSmall(zs, i)) continue;
       if(!htf && V2Hide(zs[i])) continue;                            // v2 location filters (InpLockSide / InpCurveFilter, both off by default)
+      if(!htf && ZmZoneHidden(tf, zs[i].dir, zs[i].legBar)) continue;   // 2.16: the model gives this zone no reason (break / direction / removal)
       ArrayResize(idx, n + 1); ArrayResize(dst, n + 1);
       idx[n] = i; dst[n] = MathMin(MathAbs(zs[i].prox - px), MathAbs(zs[i].dist - px)); n++;
      }
@@ -1360,22 +1382,26 @@ void DrawZones(Zone &zs[], bool htf)
       for(int j = 0; j < n; j++) if(idx[j] >= 0 && (best < 0 || dst[j] < dst[best])) best = j;
       if(best < 0) break;
       if(!htf && !zs[idx[best]].removed && zs[idx[best]].trapBar == -1) { int tb = -1; bool cr = false; Zone q = zs[idx[best]]; zs[idx[best]].trap = FindTrap(_Symbol, tf, q.dir, q.prox, q.dist, q.saBar, q.baseEnd, tb, cr); zs[idx[best]].trapBar = tb == -1 ? -2 : tb; zs[idx[best]].crowded = cr; }
+      if(!htf && ZmBoxOn() && !ZmBoxFree(zs[idx[best]].prox, zs[idx[best]].dist)) { idx[best] = -1; pick--; continue; }   // 2.19 / 2.20: no overlapping boxes
       int zi = idx[best]; Zone z = zs[zi]; string id = PFX + (htf ? "H" : "Z") + IntegerToString(zi); idx[best] = -1;
+      if(!htf && ZmBoxOn()) ZmBoxAdd(z.prox, z.dist);
       string verdict = "", shortWhy = "", full = htf ? "" : ZoneNotes(zs, zi, verdict, shortWhy);
       color fill = htf ? cHtfFill : (z.removed ? cRemFill : (z.dir > 0 ? cDemandFill : cSupplyFill));
       color line = z.removed ? cMuted : (z.dir > 0 ? cDemandLine : cSupplyLine);
       datetime t1 = iTime(_Symbol, tf, z.legBar + z.baseN);
       datetime t2 = z.removed ? iTime(_Symbol, tf, z.removedBar) : right;
       ObjectCreate(0, id, OBJ_RECTANGLE, 0, t1, z.prox, t2, z.dist);
-      ObjectSetInteger(0, id, OBJPROP_COLOR, fill); ObjectSetInteger(0, id, OBJPROP_BACK, true); ObjectSetInteger(0, id, OBJPROP_SELECTABLE, false);
-      ObjectSetInteger(0, id, OBJPROP_FILL, true);                     // MT5 rectangles are outlines unless filled
+      bool outl = (fill == clrNONE);                                   // 2.21: the host gives no fill (HTF band on a dark chart): a thin outline only
+      ObjectSetInteger(0, id, OBJPROP_COLOR, outl ? cTrap : fill); ObjectSetInteger(0, id, OBJPROP_BACK, true); ObjectSetInteger(0, id, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, id, OBJPROP_WIDTH, 1);
+      ObjectSetInteger(0, id, OBJPROP_FILL, !outl);                    // MT5 rectangles are outlines unless filled
       string state = z.removed ? "removed" : (z.tested ? "tested" : "fresh");
       ObjectSetString(0, id, OBJPROP_TOOLTIP, htf ? TfName(tf) + " " + ZoneName(z) : ZoneName(z) + " | " + verdict + " - click for details");
       if(!htf) RegZone(id, ZoneName(z) + "\n" + full, z, verdict, state, t1);
       if(!htf)
         {
-         HLine(id + "p", t1, t2, z.prox, line, STYLE_SOLID, z.arrival ? 2 : 1);
-         HLine(id + "d", t1, t2, z.dist, line, STYLE_SOLID, z.arrival ? 2 : 1);
+         HLine(id + "p", t1, t2, z.prox, line, STYLE_SOLID, 1);         // 2.21: every border width 1 (an arrival was 2)
+         HLine(id + "d", t1, t2, z.dist, line, STYLE_SOLID, 1);
         }
       PriceTag(id + "pp", t2, z.prox, htf ? cText : line);
       PriceTag(id + "dp", t2, z.dist, htf ? cText : line);
@@ -1389,9 +1415,21 @@ void DrawZones(Zone &zs[], bool htf)
         }
       if(InpShowNames)
         {
-         string nm = htf ? TfName(tf) + " " + (z.dir > 0 ? "demand" : "supply") : (z.arrival ? "ARRIVAL | " : "") + ZoneName(z) + " | " + verdict + (shortWhy == "" ? "" : ": " + shortWhy);
-         Txt(id + "n", t1, z.dir > 0 ? z.dist : z.dist, nm, verdict == "WEAK" ? cMuted : cText, 7, z.dir > 0 ? ANCHOR_LEFT_UPPER : ANCHOR_LEFT_LOWER);
-         if(!htf) ObjectSetString(0, id + "n", OBJPROP_TOOLTIP, "click for details");
+         string zr = htf ? "" : ZmZoneTag(tf, z.dir, z.legBar);         // 2.16: the model's reasons (BOS / CHoCH / xN removed)
+         string nm = htf ? TfName(tf) + " " + (z.dir > 0 ? "demand" : "supply") : (z.arrival ? "ARRIVAL | " : "") + ZoneName(z) + (zr == "" ? "" : " | " + zr) + " | " + verdict + (shortWhy == "" ? "" : ": " + shortWhy);
+         // 2.21 (owner: short tags that never stack): "Arrival x7" / "BOS CHoCH" / the verdict; the long text stays in the tooltip
+         string sh = nm;
+         if(!htf)
+           {
+            sh = ZmZoneShort(tf, z.dir, z.legBar);
+            if(z.arrival && StringFind(sh, "Arrival") != 0) sh = "Arrival" + (sh == "" ? "" : " " + sh);
+            if(sh == "") sh = verdict;
+           }
+         if(TagFree(t1, z.dist, sh))
+           {
+            Txt(id + "n", t1, z.dist, sh, verdict == "WEAK" ? cMuted : cText, 7, z.dir > 0 ? ANCHOR_LEFT_UPPER : ANCHOR_LEFT_LOWER);
+            if(!htf) ObjectSetString(0, id + "n", OBJPROP_TOOLTIP, nm + " - click for details");
+           }
         }
      }
   }
@@ -4556,3 +4594,1395 @@ string zrPhaseText(string tfn, ZrPhase &p, int digits)
 // ==== RFX_STRUCT END ====
 
 #endif // RFX_ZONECORE_MQH
+
+// ==== RFX_MODEL BEGIN ====
+//+------------------------------------------------------------------+
+//| ZoneVision 2.20 STRUCTURE MODEL: the ONE top-down reading of     |
+//| docs/training/SPEC.md. A line-by-line mirror of the canonical    |
+//| TypeScript supabase/functions/telegram-bot/zvModel.ts (same      |
+//| function names, Zm instead of zm); conformance:                  |
+//| tools/telegram_bot/parity/mql_port.py --model (zvModelParity     |
+//| test). Every consumer of the chart (STRUCTURE, DIRECTION, Bias,  |
+//| HTF lines, REALIGN box, zone reasons, alerts, export) reads the  |
+//| gZm* globals filled by ZmModelRun(); nothing recomputes it.      |
+//| Index convention = RxSer: 0 phantom, 1 newest closed, larger =   |
+//| older.                                                           |
+//+------------------------------------------------------------------+
+#define ZM_VER 220
+#define ZM_MAXB 5000          // closed bars read per TF (all loaded history up to this; SPEC 2: no sliding window)
+double ZM_rc = 0.45, ZM_near = 0.25, ZM_minLeg = 1.25, ZM_fitTol = 0.02, ZM_minRise = 0.25, ZM_minSlope = 0.015;
+double ZM_vetoTol = 0.05, ZM_rangeBaseATR = 2.5, ZM_targetGap = 1.0, ZM_p1Retrace = 0.50;
+int    ZM_p1Shift = 1, ZM_vetoBars = 8, ZM_brokenShow = 20, ZM_rangeBaseMax = 20;
+// 2.17 (zvModel.ts ZM): the forward-time line machine, momentum along the impulse leg, reversal zones at the real pivots
+int    ZM_lineMode = 1;       // 1 = ZmDirF (forward time), 0 = the 2.16 ZmDir (Q1 / Q2 options)
+double ZM_vetoClose = 0.5, ZM_nestGap = 0.8, ZM_touchTol = 0.15, ZM_momShift = 0, ZM_momTol = 0.03, ZM_momMin = 0.15;
+int    ZM_pivZones = 3, ZM_zoneSwing = 2;   // 3 = 2.18 H3: after a leg-in pivot candle, the base candles before the leg-out
+// 2.18 (zvModel.ts ZM): H1 BOS line swings + the first higher low (W1 / MN / 3M), H2 one momentum line per one-way run
+int    ZM_bosN = 1, ZM_p1Low = 1, ZM_momRun = 1, ZM_momBars = 5;
+double ZM_momBody = 1.0;
+// 2.19 (zvModel.ts ZM, owner 2026-11-01): Q1 a wick beyond wickTol ATR breaks a trend line, a new extreme after it redraws the
+// line from anchor 1 (redraw); Q2 anchor 1 anywhere in the valley / peak area (vArea ATR) whose line cuts no candle
+int    ZM_wickBrk = 1, ZM_redraw = 1;
+double ZM_wickTol = 0.05, ZM_vArea = 0.25;
+// 2.20 (zvModel.ts ZM): Q10 (owner 2026-11-02) the wick poke is provisional, the first close beyond is the break date once a
+// departure candle confirms it (brkConf); Q11 one-bar dips inside a run are W1 line swings (sw1 1; 2 = W1 / MN / 3M); Q12 the
+// swing-breaking candle in the valley area is anchor 2, cutting no candle by more than cutTol ATR (bos2)
+int    ZM_brkConf = 1, ZM_sw1 = 1, ZM_bos2 = 1;
+double ZM_cutTol = 0.12;
+int    ZM_q1 = 0;             // Q1: 0 spec (clean-line test), 1 retrace (p1Retrace), 2 major
+int    ZM_q2 = 0;             // Q2: 0 (a) the extreme, 1 (b) C1, 2 (c) C2
+bool   gZmDebug = false;
+
+struct ZmPivot { int bar; double p; int t; int conf; };
+struct ZmLine  { int dir; int kind; int a; int b; double pa; double pb; int born; int brokenAt; int p2; int touches; int why; };   // kind 0 trend 1 momentum 2 major; why 0 g1 1 g1-shift 2 c1 3 chain 4 rot 5 mom 6 major 7 p1mom 8 c1-shift 9 chain-shift 10 nest 11 nest-shift 12 inner 13 inner-shift 14 touch3 15 touch3-shift 16 run (2.18 momentum per run) 17 redraw (2.19)
+bool ZmInner(int why) { return why >= 10 && why <= 15; } // drawn inside a live line of its structure (nested / inner / 3rd touch)
+struct ZmZone  { int dir; double prox; double dist; int base0; int base1; int legBar; int pattern; bool range; bool strong; bool arrival; int touches; bool removed; int removedBar; int reasons; int nRemoved; int brokePivot; bool pivot; };   // pattern 0 RBR 1 DBR 2 DBD 3 RBD; reasons 1 break 2 direction 4 removal; pivot = a 2.17 reversal zone at a real pivot
+struct ZmTrend { int trend; double ext; int extBar; double sl; int slBar; double lo; double hi; int from; };
+
+double ZmAt(ZmLine &t, double j) { return t.pb + ((t.pb - t.pa) / MathMax(1, t.a - t.b)) * (t.b - j); }
+void ZmMk(ZmLine &t, int dir, int kind, int a, int b, double pa, double pb, int born, int p2, int why)
+  { t.dir = dir; t.kind = kind; t.a = a; t.b = b; t.pa = pa; t.pb = pb; t.born = born; t.brokenAt = -1; t.p2 = p2; t.touches = 0; t.why = why; }
+// zmAtr: ATR(14) at shift i, the oldest valid one where none exists yet; never 0 (3M: Wilder = RxSer.wa)
+class ZmAtrC
+  {
+public:
+   int last; double v[];
+   void Init(RxSer &S)
+     {
+      ArrayResize(v, S.n); last = 0;
+      for(int i = 0; i < S.n; i++) { v[i] = S.virt ? S.wa[i] : S.a[i]; if(i >= 1 && v[i] > 0) last = i; }
+     }
+   double At(int i) { int x = MathMin(MathMax(i, 0), last); return MathMax(v[x], 1e-12); }
+  };
+
+// ---- 1. real pivots (SPEC 1.3) ----
+bool ZmOrigin(RxSer &S, ZmAtrC &A, int a, int x, int d, double &proxOut)
+  {
+   double xp = d > 0 ? S.H[x] : S.L[x];
+   for(int c = x + 1; c <= a; c++)
+     {
+      bool gap = d > 0 ? S.L[c - 1] > S.H[c] : S.H[c - 1] < S.L[c];
+      bool dep = !S.basing(c - 1) && S.cdir(c - 1) == d;
+      if(!(gap || (S.basing(c) && dep))) continue;
+      double dist = d > 0 ? DBL_MAX : -DBL_MAX, prox = d > 0 ? -DBL_MAX : DBL_MAX;
+      for(int i = c; i <= a && i - c < 6; i++)
+        {
+         if(i > c && (gap || !S.basing(i))) break;
+         dist = d > 0 ? MathMin(dist, S.L[i]) : MathMax(dist, S.H[i]);
+         prox = d > 0 ? MathMax(prox, MathMax(S.O[i], S.C[i])) : MathMin(prox, MathMin(S.O[i], S.C[i]));
+        }
+      if(MathAbs(xp - dist) >= ZM_minLeg * A.At(x)) { proxOut = prox; return true; }
+     }
+   return false;
+  }
+// OHLC path points: bar `from - (q >> 1)`, bullish / flat candle low then high, bearish high then low
+int    ZmPBar(int from, int q) { return from - (q >> 1); }
+bool   ZmPHigh(RxSer &S, int from, int q) { int b = ZmPBar(from, q); bool lowFirst = S.C[b] >= S.O[b]; return (q & 1) == 1 ? lowFirst : !lowFirst; }
+double ZmPVal(RxSer &S, int from, int q) { int b = ZmPBar(from, q); return ZmPHigh(S, from, q) ? S.H[b] : S.L[b]; }
+bool   ZmBetter(RxSer &S, int from, int t, int r, int cur) { if(cur < 0) return true; return t > 0 ? ZmPVal(S, from, r) < ZmPVal(S, from, cur) : ZmPVal(S, from, r) > ZmPVal(S, from, cur); }
+void   ZmPush(ZmPivot &out[], int &oq[], RxSer &S, int from, int r, int t, int conf)
+  { int m = ArraySize(out); ArrayResize(out, m + 1); ArrayResize(oq, m + 1); out[m].bar = ZmPBar(from, r); out[m].p = ZmPVal(S, from, r); out[m].t = t; out[m].conf = conf; oq[m] = r; }
+void   ZmScanY(ZmPivot &out[], int &oq[], RxSer &S, int from, int to, int &yq, int &y2)
+  {
+   int m = ArraySize(out) - 1; yq = -1; y2 = -1;
+   for(int r = oq[m] + 1; r <= to; r++)
+     {
+      if(ZmPHigh(S, from, r) != (out[m].t < 0)) continue;
+      if(ZmBetter(S, from, out[m].t, r, yq)) yq = r;
+      if(ZmPBar(from, r) < out[m].bar && ZmBetter(S, from, out[m].t, r, y2)) y2 = r;
+     }
+  }
+int ZmPivots(RxSer &S, ZmAtrC &A, ZmPivot &out[])
+  {
+   ArrayResize(out, 0);
+   int oq[]; ArrayResize(oq, 0);
+   int from = S.n - 1, NP = 2 * from;
+   if(from < 3) return 0;
+   int hq = -1, lq = -1, q = 0;
+   for(; q < NP; q++)
+     {
+      if(ZmPHigh(S, from, q)) { if(hq < 0 || ZmPVal(S, from, q) > ZmPVal(S, from, hq)) hq = q; }
+      else if(lq < 0 || ZmPVal(S, from, q) < ZmPVal(S, from, lq)) lq = q;
+      if(hq >= 0 && lq >= 0 && ZmPVal(S, from, hq) - ZmPVal(S, from, lq) >= ZM_minLeg * A.At(ZmPBar(from, q))) break;
+     }
+   if(q >= NP) return 0;
+   if(lq < hq) { ZmPush(out, oq, S, from, lq, -1, ZmPBar(from, q)); ZmPush(out, oq, S, from, hq, 1, -1); }
+   else { ZmPush(out, oq, S, from, hq, 1, ZmPBar(from, q)); ZmPush(out, oq, S, from, lq, -1, -1); }
+   int yq = -1, y2 = -1;
+   ZmScanY(out, oq, S, from, q, yq, y2);
+   for(q = q + 1; q < NP; q++)
+     {
+      bool hi = ZmPHigh(S, from, q); double v = ZmPVal(S, from, q); int j = ZmPBar(from, q);
+      int m = ArraySize(out) - 1;
+      if(hi == (out[m].t > 0) && (out[m].t > 0 ? v > out[m].p : v < out[m].p)) { oq[m] = q; out[m].bar = j; out[m].p = v; out[m].conf = -1; yq = -1; y2 = -1; continue; }
+      if(hi == (out[m].t < 0)) { if(ZmBetter(S, from, out[m].t, q, yq)) yq = q; if(j < out[m].bar && ZmBetter(S, from, out[m].t, q, y2)) y2 = q; }
+      for(int guard = 0; guard < 64 && yq >= 0; guard++)
+        {
+         m = ArraySize(out) - 1;
+         double leg = MathAbs(out[m].p - out[m - 1].p);
+         bool legOk = leg >= ZM_minLeg * A.At(out[m].bar);
+         if(legOk && y2 >= 0)
+           {
+            double yp = ZmPVal(S, from, y2);
+            bool ok = MathAbs(out[m].p - yp) >= ZM_rc * leg;
+            if(!ok)
+              {
+               double o = 0;
+               if(ZmOrigin(S, A, out[m - 1].bar, out[m].bar, out[m].t, o)) ok = out[m].t > 0 ? yp <= o + ZM_near * A.At(out[m].bar) : yp >= o - ZM_near * A.At(out[m].bar);
+              }
+            if(ok) { out[m].conf = j; ZmPush(out, oq, S, from, yq, -out[m].t, -1); ZmScanY(out, oq, S, from, q, yq, y2); continue; }
+           }
+         if(!legOk && (out[m].t > 0 ? ZmPVal(S, from, yq) < out[m - 1].p : ZmPVal(S, from, yq) > out[m - 1].p))
+           {
+            ArrayResize(out, m); ArrayResize(oq, m);
+            int x = m - 1;
+            oq[x] = yq; out[x].bar = ZmPBar(from, yq); out[x].p = ZmPVal(S, from, yq);
+            if(m > 1) out[x].conf = -1;
+            if(m == 1) { ZmScanY(out, oq, S, from, q, yq, y2); if(yq >= 0) ZmPush(out, oq, S, from, yq, -out[x].t, -1); }
+            ZmScanY(out, oq, S, from, q, yq, y2);
+            continue;
+           }
+         break;
+        }
+     }
+   return ArraySize(out);
+  }
+
+// ---- 2. trend lines (SPEC 2.2) + 3. momentum lines (SPEC 1.6) ----
+// the momentum line of the impulse leg out of piv[i] (zvModel.ts zmMomentum): the hull of the leg's line-side extremes up
+// to the next pivot (its candle only when the line-side extreme comes first), anchor 1 one bar later when the hull touches
+// the very next bar flatter than momShift ATR / bar, the steepest touch within momTol ATR, >= momMin ATR / bar
+double ZmMX(RxSer &S, int d, int j) { return d > 0 ? S.L[j] : S.H[j]; }
+bool   ZmMUse(RxSer &S, int d, int j, int xBar, bool hasQ) { return j != xBar || !hasQ || (d > 0 ? S.C[j] >= S.O[j] : S.C[j] < S.O[j]); }
+int    ZmMomLim(int a, int xBar) { return ZM_momBars > 0 ? MathMax(xBar, a - ZM_momBars) : xBar; }   // 2.18 H2: the hull window
+void   ZmMomHull(RxSer &S, int d, int a, int xBar, bool hasQ, int &b, double &sl)
+  {
+   b = -1; sl = 0;
+   int lo = ZmMomLim(a, xBar);
+   for(int j = a - 1; j >= lo; j--)
+     {
+      if(!ZmMUse(S, d, j, xBar, hasQ)) continue;
+      double v = (ZmMX(S, d, j) - ZmMX(S, d, a)) / (a - j);
+      if(b < 0 || (d > 0 ? v < sl : v > sl)) { b = j; sl = v; }
+     }
+  }
+void   ZmMomTol(RxSer &S, ZmAtrC &A, int d, int a, int xBar, bool hasQ, int &b, double &sl)
+  {
+   if(b < 0) return;
+   int lo = ZmMomLim(a, xBar);
+   for(int j = a - 1; j >= lo; j--)
+     {
+      if(!ZmMUse(S, d, j, xBar, hasQ) || j == b) continue;
+      double v = (ZmMX(S, d, j) - ZmMX(S, d, a)) / (a - j);
+      if(!(d > 0 ? v > sl : v < sl)) continue;
+      bool ok = true;
+      for(int h = a - 1; h >= lo && ok; h--) if(h != j && ZmMUse(S, d, h, xBar, hasQ) && d * (ZmMX(S, d, a) + v * (a - h) - ZmMX(S, d, h)) > ZM_momTol * A.At(h)) ok = false;
+      if(ok && (d > 0 ? v > sl : v < sl)) { b = j; sl = v; }
+     }
+  }
+// one momentum line from anchor a of the leg (pivot bar p2, next pivot xBar): the hull + momTol, >= momMin ATR / bar
+bool ZmMomLine(RxSer &S, ZmAtrC &A, int d, int a, int xBar, bool hasQ, int p2, int why, ZmLine &t)
+  {
+   int b = -1; double sl = 0;
+   ZmMomHull(S, d, a, xBar, hasQ, b, sl);
+   ZmMomTol(S, A, d, a, xBar, hasQ, b, sl);
+   if(b < 0 || d * sl <= 0 || MathAbs(sl) < ZM_momMin * A.At(a)) return false;
+   ZmMk(t, d, 1, a, b, ZmMX(S, d, a), ZmMX(S, d, b), b, p2, why);
+   for(int j = b - 1; j >= 1; j--) if(d > 0 ? S.C[j] < ZmAt(t, j) : S.C[j] > ZmAt(t, j)) { t.brokenAt = j; break; }
+   return true;
+  }
+// every momentum line of the leg out of piv[i], appended to out (zvModel.ts zmMomentumAll): the pivot's line, then (2.18 H2)
+// one per one-way run inside the leg: a leg-direction departure candle with a body >= momBody ATR right after an
+// opposite-coloured or basing candle
+void ZmMomAdd(RxSer &S, ZmAtrC &A, ZmPivot &piv[], int i, ZmLine &out[])
+  {
+   bool hasQ = i + 1 < ArraySize(piv);
+   int d = -piv[i].t, xBar = hasQ ? piv[i + 1].bar : 1;
+   if(piv[i].bar - xBar < 1) return;
+   int a = piv[i].bar, b = -1; double sl = 0;
+   ZmMomHull(S, d, a, xBar, hasQ, b, sl);
+   if(b == a - 1 && MathAbs(sl) < ZM_momShift * A.At(a) && a - 1 > xBar) a = a - 1;
+   ZmLine t;
+   if(ZmMomLine(S, A, d, a, xBar, hasQ, piv[i].bar, 5, t)) { int m = ArraySize(out); ArrayResize(out, m + 1); out[m] = t; }
+   if(ZM_momRun == 0) return;
+   for(int r = piv[i].bar - 1; r > xBar; r--)
+     {
+      bool dep = S.cdir(r) == d && !S.basing(r), dep1 = S.cdir(r + 1) == d && !S.basing(r + 1);
+      if(!dep || dep1 || r == a) continue;
+      if(MathAbs(S.C[r] - S.O[r]) < ZM_momBody * A.At(r)) continue;
+      ZmLine u;
+      if(ZmMomLine(S, A, d, r, xBar, hasQ, piv[i].bar, 16, u)) { int m = ArraySize(out); ArrayResize(out, m + 1); out[m] = u; }
+     }
+  }
+struct ZmBuilt { int a; int b; double pa; double pb; bool clean; };
+struct ZmPend  { ZmPivot e; ZmPivot c1; };
+// one direction's line machine (zvModel.ts zmDir)
+class ZmDir
+  {
+public:
+   int d; RxSer *S; ZmAtrC *A;
+   ZmPivot side[], opp[];
+   ZmLine hist[]; bool del[];
+   ZmPend pends[];
+   ZmPivot prev; bool hasPrev;
+   ZmPivot waitA; int waitSkip; bool hasWait;
+   int live, major; ZmPivot majorE; bool hasMajorE;
+   int orph[];
+   int chainR, brkBar, si, skip0;
+   double chainP;
+   double X(int j) { return d > 0 ? S.L[j] : S.H[j]; }
+   double Y(int j) { return d > 0 ? S.H[j] : S.L[j]; }
+   bool   Out(double x, double y) { return d > 0 ? x < y : x > y; }
+   bool   Beyond(ZmLine &t, int j) { return d > 0 ? S.C[j] < ZmAt(t, j) : S.C[j] > ZmAt(t, j); }
+   void Init(RxSer &s, ZmAtrC &a, ZmPivot &piv[], int dir)
+     {
+      S = GetPointer(s); A = GetPointer(a); d = dir;
+      ArrayResize(side, 0); ArrayResize(opp, 0); ArrayResize(hist, 0); ArrayResize(del, 0); ArrayResize(pends, 0); ArrayResize(orph, 0);
+      for(int i = 0; i < ArraySize(piv); i++)
+        {
+         if(piv[i].conf < 0) continue;
+         if(piv[i].t == -d) { int m = ArraySize(side); ArrayResize(side, m + 1); side[m] = piv[i]; }
+         else if(piv[i].t == d) { int m = ArraySize(opp); ArrayResize(opp, m + 1); opp[m] = piv[i]; }
+        }
+      for(int i = 1; i < ArraySize(side); i++)          // conf desc, then bar desc (stable insertion sort)
+        {
+         ZmPivot v = side[i]; int x = i - 1;
+         while(x >= 0 && (side[x].conf < v.conf || (side[x].conf == v.conf && side[x].bar < v.bar))) { side[x + 1] = side[x]; x--; }
+         side[x + 1] = v;
+        }
+      hasPrev = false; hasWait = false; waitSkip = 0; live = -1; major = -1; hasMajorE = false;
+      chainR = -1; chainP = 0; brkBar = -1; si = 0; skip0 = ZM_q2;
+     }
+   double OppBetween(int a, int b)
+     {
+      bool has = false; double best = 0;
+      for(int i = 0; i < ArraySize(opp); i++) if(opp[i].bar < a && opp[i].bar > b && (!has || (d > 0 ? opp[i].p > best : opp[i].p < best))) { best = opp[i].p; has = true; }
+      if(!has) for(int j = a - 1; j > b; j--) if(!has || (d > 0 ? Y(j) > best : Y(j) < best)) { best = Y(j); has = true; }
+      if(!has) return d > 0 ? DBL_MAX : -DBL_MAX;          // nothing between (TS NaN): never broken
+      return best;
+     }
+   bool SlopeOk(int a, double pa, int b, double pb)
+     {
+      double ab = A.At(b), rise = d * (pb - pa);
+      return rise > 0 && rise >= ZM_minRise * ab && rise / MathMax(1, a - b) >= ZM_minSlope * ab;
+     }
+   void Build(int a, int b, int to, ZmBuilt &r)
+     {
+      double pa = X(a); int bb = b; double sl = (X(b) - pa) / (a - b); bool poke = false;
+      for(int j = b - 1; j >= to; j--) if(d * (pa + sl * (a - j) - X(j)) > ZM_fitTol * A.At(j)) poke = true;
+      if(poke) for(int j = b - 1; j >= to; j--) { double s = (X(j) - pa) / (a - j); if(d > 0 ? s < sl : s > sl) { sl = s; bb = j; } }
+      double pb = X(bb); bool clean = true;
+      for(int j = a - 1; j > bb; j--) if(d * (pa + ((pb - pa) / (a - bb)) * (a - j) - X(j)) > 1e-9 * MathAbs(pa)) { clean = false; break; }
+      r.a = a; r.b = bb; r.pa = pa; r.pb = pb; r.clean = clean;
+     }
+   int Push(ZmLine &t) { int m = ArraySize(hist); ArrayResize(hist, m + 1); ArrayResize(del, m + 1); hist[m] = t; del[m] = false; return m; }
+   // the fake-cross veto (1.7) for a close beyond hist[h] at bar kk: true = rotated about anchor 1
+   bool Veto(int h, int kk)
+     {
+      if(kk - 1 < 1) return false;
+      double lv = ZmAt(hist[h], kk - 1);
+      bool back = d > 0 ? S.C[kk - 1] >= lv - ZM_vetoTol * A.At(kk - 1) : S.C[kk - 1] <= lv + ZM_vetoTol * A.At(kk - 1);
+      if(!back) return false;
+      int pv = -1;
+      for(int i = 0; i < ArraySize(side); i++) if((side[i].bar == kk || side[i].bar == kk - 1) && d * (ZmAt(hist[h], side[i].bar) - side[i].p) > 0) { pv = side[i].bar; break; }
+      if(pv < 0) return false;
+      double ex = Y(hist[h].a);
+      for(int j = hist[h].a - 1; j > kk; j--) ex = d > 0 ? MathMax(ex, Y(j)) : MathMin(ex, Y(j));
+      ZmBuilt r; Build(hist[h].a, pv, pv, r);
+      ZmLine rl; ZmMk(rl, d, 0, r.a, r.b, r.pa, r.pb, 0, pv, 4);
+      for(int x = kk - 1; x >= MathMax(1, kk - ZM_vetoBars); x--)
+        {
+         if(x < rl.b && Beyond(rl, x)) return false;
+         if(d > 0 ? Y(x) > ex : Y(x) < ex) { hist[h].b = rl.b; hist[h].pb = rl.pb; hist[h].p2 = pv; hist[h].why = 4; hist[h].touches++; return true; }
+        }
+      return false;
+     }
+   int FirstBreak(int h, int to) { for(int x = hist[h].b - 1; x >= to; x--) if(Beyond(hist[h], x) && !Veto(h, x)) return x; return -1; }
+   void MomFrom(ZmBuilt &r, int j, int p2)
+     {
+      ZmLine m; ZmMk(m, d, 1, r.a, r.b, r.pa, r.pb, j, p2, 7);
+      for(int x = m.b - 1; x >= 1; x--) if(Beyond(m, x)) { m.brokenAt = x; break; }
+      Push(m);
+     }
+   void BrokeAt(int h, int x)
+     {
+      hist[h].brokenAt = x;
+      if(h == live) { live = -1; chainR = hist[h].p2; chainP = X(hist[h].p2); brkBar = x; }
+     }
+   void Born(ZmLine &t, int j) { int h = Push(t); int x = FirstBreak(h, j); if(x < 0) live = h; else BrokeAt(h, x); }
+   bool LineFrom(ZmPivot &a, ZmPivot &b, int j, int why)
+     {
+      ZmBuilt r; Build(a.bar, b.bar, j, r);
+      if(!SlopeOk(r.a, r.pa, r.b, r.pb)) return false;
+      ZmLine t; ZmMk(t, d, 0, r.a, r.b, r.pa, r.pb, j, b.bar, why); Born(t, j);
+      return true;
+     }
+   void WaitStep(ZmPivot &p, int j)        // Line 1 from a counter-pivot: the next one beyond it
+     {
+      if(Out(waitA.p, p.p))
+        {
+         if(waitSkip > 0) { waitA = p; waitSkip--; }
+         else { ZmPivot w = waitA; hasWait = false; if(!LineFrom(w, p, j, 2)) { waitA = p; waitSkip = 0; hasWait = true; } }
+        }
+      else hasWait = false;
+     }
+   bool Step(int j)
+     {
+      bool confirmed = false;
+      if(live >= 0 && j < hist[live].b)
+        {
+         if(Beyond(hist[live], j)) { if(!Veto(live, j)) BrokeAt(live, j); }
+         else if(d * (ZmAt(hist[live], j) - X(j)) > -ZM_fitTol * A.At(j)) hist[live].touches++;
+        }
+      if(major >= 0 && hist[major].brokenAt < 0 && j < hist[major].b && Beyond(hist[major], j)) hist[major].brokenAt = j;
+      for(int o = 0; o < ArraySize(orph); o++) { int h = orph[o]; if(hist[h].brokenAt < 0 && j < hist[h].b && Beyond(hist[h], j) && !Veto(h, j)) hist[h].brokenAt = j; }
+      for(; si < ArraySize(side) && side[si].conf >= j; si++)
+        {
+         ZmPivot p = side[si];
+         ZmPivot pr = prev; bool hasPr = hasPrev;
+         prev = p; hasPrev = true;
+         if(chainR >= 0 && live < 0 && p.bar < brkBar)
+           {
+            ZmPivot R; R.bar = chainR; R.p = chainP; R.t = -d; R.conf = j;
+            chainR = -1;
+            if(Out(chainP, p.p)) { if(!LineFrom(R, p, j, 3)) { waitA = p; waitSkip = 0; hasWait = true; } continue; }
+           }
+         if(live >= 0) continue;
+         if(hasWait) { WaitStep(p, j); continue; }
+         int n = 0;                                          // the candidates: beyond C1 inside E = new C1; beyond E = gone
+         for(int c = 0; c < ArraySize(pends); c++)
+           {
+            bool keep = true;
+            if(Out(p.p, pends[c].c1.p)) { if(Out(pends[c].e.p, p.p)) pends[c].c1 = p; else keep = false; }
+            if(keep) pends[n++] = pends[c];
+           }
+         ArrayResize(pends, n);
+         if(hasPr && Out(pr.p, p.p)) { ArrayResize(pends, n + 1); pends[n].e = pr; pends[n].c1 = p; }
+         if(ZM_q1 == 2 && hasMajorE && Out(majorE.p, p.p) && (major < 0 || hist[major].brokenAt < 0))
+           {
+            ZmBuilt r; Build(majorE.bar, p.bar, j, r);
+            if(SlopeOk(r.a, r.pa, r.b, r.pb))
+              {
+               ZmLine t; ZmMk(t, d, 2, r.a, r.b, r.pa, r.pb, j, p.bar, 6);
+               int x = -1;
+               for(int y = t.b - 1; y >= j; y--) if(Beyond(t, y)) { x = y; break; }
+               if(x < 0) { if(major >= 0) del[major] = true; major = Push(t); }
+              }
+           }
+        }
+      int hit = -1;
+      if(live < 0)
+         for(int c = 0; c < ArraySize(pends) && hit < 0; c++)
+            if(j < pends[c].c1.bar) { double v = OppBetween(pends[c].e.bar, pends[c].c1.bar); if(d > 0 ? Y(j) > v : Y(j) < v) hit = c; }
+      if(hit >= 0)
+        {
+         ZmPivot e = pends[hit].e; int b = pends[hit].c1.bar; double v = OppBetween(e.bar, b);
+         ArrayResize(pends, 0);
+         confirmed = true;
+         if(ZM_q1 == 2 && (!hasMajorE || Out(e.p, majorE.p))) { majorE = e; hasMajorE = true; major = -1; }
+         bool made = false;
+         if(skip0 == 0)
+           {
+            bool fromExt = true;
+            if(ZM_q1 == 1) fromExt = MathAbs(X(b) - v) >= ZM_p1Retrace * MathAbs(e.p - v);
+            if(fromExt)
+              {
+               for(int s = 0; s <= ZM_p1Shift && !made; s++)
+                 {
+                  int aa = e.bar - s;
+                  if(aa <= b) break;
+                  ZmBuilt r; Build(aa, b, j, r);
+                  if(!r.clean) continue;
+                  if(!SlopeOk(r.a, r.pa, r.b, r.pb)) break;
+                  made = true;
+                  if(ZM_q1 == 2) MomFrom(r, j, b);
+                  else { ZmLine t; ZmMk(t, d, 0, r.a, r.b, r.pa, r.pb, j, b, s > 0 ? 1 : 0); Born(t, j); }
+                 }
+              }
+            else { ZmBuilt r; Build(e.bar, b, j, r); MomFrom(r, j, b); }
+           }
+         if(!made || ZM_q1 == 2)
+           {
+            for(int i = 0; i < ArraySize(side); i++) if(side[i].bar == b) { waitA = side[i]; break; }
+            waitSkip = MathMax(0, skip0 - 1); hasWait = true;
+            ZmPivot known[]; int nk = 0;
+            for(int i = 0; i < ArraySize(side); i++) if(side[i].bar < b && side[i].conf >= j) { ArrayResize(known, nk + 1); known[nk++] = side[i]; }
+            for(int i = 1; i < nk; i++) { ZmPivot v2 = known[i]; int x = i - 1; while(x >= 0 && known[x].bar < v2.bar) { known[x + 1] = known[x]; x--; } known[x + 1] = v2; }
+            for(int i = 0; i < nk; i++) { if(!hasWait || live >= 0) break; WaitStep(known[i], j); }
+           }
+         else hasWait = false;
+        }
+      return confirmed;
+     }
+   void EndStructure()
+     {
+      hasWait = false; chainR = -1; hasMajorE = false; major = -1;
+      if(live >= 0) { int m = ArraySize(orph); ArrayResize(orph, m + 1); orph[m] = live; live = -1; }
+     }
+  };
+// the forward-time line machine (zvModel.ts zmDirF, ZoneVision 2.17): a side swing is confirmed when price trades beyond
+// the opposite extreme between it and the nearest further-out swing before it; at that bar: (1) the chain after a break,
+// (2) the 3rd-touch / nested / inner line while a line is live, (3) the waiting Line 1, (4) a new structure. A close
+// beyond breaks a line (the fake-cross veto only within vetoClose ATR).
+struct ZmEv { ZmPivot s; ZmPivot s0; int e; int B; };   // B = the swing-breaking candle (2.20 Q12), -1 none
+struct ZmPendF { int h; int k; double ext; bool orph; int c; };   // 2.19 / 2.20: a wick-broken line (hist index h, poke k) waiting: redraw or stand; c = the first close beyond since the poke
+class ZmDirF
+  {
+public:
+   int d; RxSer *S; ZmAtrC *A;
+   ZmPivot side[], sideAll[];
+   ZmEv ev[];
+   ZmLine hist[];
+   int live[], orph[], third[];
+   bool hasChain; int chainBar, chainBrk; double chainP;
+   bool hasWait; ZmPivot waitP;
+   int ei, evB;
+   bool wick, brkC;
+   ZmPendF pend[];
+   double X(int j) { return d > 0 ? S.L[j] : S.H[j]; }
+   double Y(int j) { return d > 0 ? S.H[j] : S.L[j]; }
+   bool   Out(double x, double y) { return d > 0 ? x < y : x > y; }
+   bool   Beyond(ZmLine &t, int j) { return d > 0 ? S.C[j] < ZmAt(t, j) : S.C[j] > ZmAt(t, j); }
+   bool   Thru(int j, double ox) { return d > 0 ? Y(j) > ox : Y(j) < ox; }
+   bool   htf;                                             // W1 / MN / 3M (2.18 H1)
+   bool   BosDep(int j) { return S.cdir(j) == d && !S.basing(j); }
+   bool   BosSwing(int i, int N)                           // an N-bar swing of the other side at bar i (H1)
+     {
+      if(i + N >= S.n - 1 || i - N < 1) return false;
+      for(int h = 1; h <= N; h++) if(Out(Y(i), Y(i - h)) || Out(Y(i), Y(i + h))) return false;
+      return true;
+     }
+   void Init(RxSer &s, ZmAtrC &a, ZmPivot &sw[], int dir)
+     {
+      S = GetPointer(s); A = GetPointer(a); d = dir;
+      ArrayResize(side, 0); ArrayResize(sideAll, 0); ArrayResize(ev, 0); ArrayResize(hist, 0); ArrayResize(live, 0); ArrayResize(orph, 0); ArrayResize(third, 0);
+      for(int i = 0; i < ArraySize(sw); i++)
+        {
+         if(sw[i].t != -d) continue;
+         int m = ArraySize(sideAll); ArrayResize(sideAll, m + 1); sideAll[m] = sw[i];
+         if(sw[i].conf >= 0) { m = ArraySize(side); ArrayResize(side, m + 1); side[m] = sw[i]; }
+        }
+      for(int i = 1; i < ArraySize(side); i++)          // oldest first (bar desc, stable)
+        {
+         ZmPivot v = side[i]; int x = i - 1;
+         while(x >= 0 && side[x].bar < v.bar) { side[x + 1] = side[x]; x--; }
+         side[x + 1] = v;
+        }
+      htf = S.tf == 10080 || S.tf == 43200 || S.tf == RX_Q;
+      if(ZM_bosN > 0 && htf)
+        {
+         // H1 (2.18, W1 / MN / 3M): after each real side pivot V, the first bosN-bar swing of the other side and the first
+         // leg-direction departure candle that CLOSES beyond it; when that candle launches the leg (the candle before it is
+         // no leg-direction departure) and no real pivot lies between, its extreme is a line swing confirmed at itself
+         int N = ZM_bosN, nr = ArraySize(side);
+         for(int v = 0; v < nr; v++)
+           {
+            int vb = side[v].bar, hb = -1, kk = -1;
+            for(int j = vb - 1; j >= 1 && kk < 0; j--)
+              {
+               if(j + N < vb && BosSwing(j + N, N)) hb = j + N;
+               if(hb >= 0 && j < hb && BosDep(j) && (d > 0 ? S.C[j] > Y(hb) : S.C[j] < Y(hb))) kk = j;
+              }
+            if(kk < 0 || (kk + 1 < vb && BosDep(kk + 1))) continue;
+            bool between = false, dup = false;
+            for(int q = 0; q < nr; q++) if(side[q].bar < vb && side[q].bar > kk) between = true;
+            if(between || !Out(side[v].p, X(kk))) continue;
+            for(int q = 0; q < ArraySize(side); q++) if(side[q].bar == kk) dup = true;
+            if(dup) continue;
+            int m = ArraySize(side); ArrayResize(side, m + 1); side[m].bar = kk; side[m].p = X(kk); side[m].t = -d; side[m].conf = kk;
+           }
+         for(int i = 1; i < ArraySize(side); i++)       // oldest first again (bar desc, stable)
+           {
+            ZmPivot v2 = side[i]; int x = i - 1;
+            while(x >= 0 && side[x].bar < v2.bar) { side[x + 1] = side[x]; x--; }
+            side[x + 1] = v2;
+           }
+        }
+      if(ZM_sw1 > 0 && (ZM_sw1 == 1 ? S.tf == 10080 : (ZM_sw1 == 2 ? htf : true)))
+        {
+         // Q11 (2.20): a one-bar swing (the line-side extreme beyond both neighbours') is a line swing, confirmed by the next
+         // bar, when it is a dip INSIDE a one-way run: its candle and the one before it each trade beyond the previous candle's
+         // other extreme (AUDUSD W1 Jul 25 / Aug 29; not the gold W1 2023-11-11 low after two lower highs)
+         for(int i = S.n - 3; i >= 2; i--)
+           {
+            if(!(Out(X(i), X(i + 1)) && Out(X(i), X(i - 1)))) continue;
+            bool dup1 = false;
+            for(int q = 0; q < ArraySize(side); q++) if(side[q].bar == i) { dup1 = true; break; }
+            if(dup1) continue;
+            if(!(d > 0 ? (Y(i) > Y(i + 1) && Y(i + 1) > Y(i + 2)) : (Y(i) < Y(i + 1) && Y(i + 1) < Y(i + 2)))) continue;
+            int m = ArraySize(side); ArrayResize(side, m + 1); side[m].bar = i; side[m].p = X(i); side[m].t = -d; side[m].conf = i - 1;
+           }
+         for(int i = 1; i < ArraySize(side); i++)       // oldest first again (bar desc, stable)
+           {
+            ZmPivot v3 = side[i]; int x = i - 1;
+            while(x >= 0 && side[x].bar < v3.bar) { side[x + 1] = side[x]; x--; }
+            side[x + 1] = v3;
+           }
+        }
+      for(int i = 1; i < ArraySize(side); i++)
+        {
+         int h0 = -1;
+         for(int h = i - 1; h >= 0; h--) if(Out(side[h].p, side[i].p)) { h0 = h; break; }
+         if(h0 < 0 || side[h0].bar - side[i].bar < 2) continue;   // no bar between: no opposite swing to break
+         double ox = Y(side[h0].bar - 1);
+         for(int j = side[h0].bar - 1; j > side[i].bar; j--) ox = d > 0 ? MathMax(ox, Y(j)) : MathMin(ox, Y(j));
+         int kb = -1, sb = side[i].bar;
+         if((d > 0 ? S.C[sb] >= S.O[sb] : S.C[sb] < S.O[sb]) && Thru(sb, ox)) kb = sb;   // its own candle: extreme first
+         for(int j = sb - 1; j >= 1 && kb < 0; j--) if(Thru(j, ox)) { kb = j; break; }
+         if(kb < 0) continue;
+         int e = MathMin(kb, side[i].conf), bB = -1;
+         for(int j = sb; j >= e && bB < 0; j--) if(S.cdir(j) == d && !S.basing(j) && (d > 0 ? S.C[j] > ox : S.C[j] < ox)) bB = j;   // Q12: the swing-breaking candle
+         int m = ArraySize(ev); ArrayResize(ev, m + 1); ev[m].s = side[i]; ev[m].s0 = side[h0]; ev[m].e = e; ev[m].B = bB;
+        }
+      for(int i = 1; i < ArraySize(ev); i++)            // e desc, then swing bar desc (stable)
+        {
+         ZmEv v = ev[i]; int x = i - 1;
+         while(x >= 0 && (ev[x].e < v.e || (ev[x].e == v.e && ev[x].s.bar < v.s.bar))) { ev[x + 1] = ev[x]; x--; }
+         ev[x + 1] = v;
+        }
+      hasChain = false; chainBar = -1; chainBrk = -1; chainP = 0; hasWait = false; ei = 0; evB = -1;
+      wick = ZM_wickBrk > 0; brkC = wick && ZM_brkConf > 0; ArrayResize(pend, 0);
+     }
+   bool SlopeOk(int a, double pa, int b, double pb)
+     {
+      double ab = A.At(b), rise = d * (pb - pa);
+      return rise > 0 && rise >= ZM_minRise * ab && rise / MathMax(1, a - b) >= ZM_minSlope * ab;
+     }
+   void Build(int a, int b, int to, ZmBuilt &r, double tol = 0, int eB = -1)
+     {
+      double pa = X(a); int bb = b; double sl = (X(b) - pa) / (a - b); bool poke = false;
+      for(int j = b - 1; j >= to; j--) if(d * (pa + sl * (a - j) - X(j)) > ZM_fitTol * A.At(j)) poke = true;
+      if(poke) for(int j = b - 1; j >= to; j--) { double s2 = (X(j) - pa) / (a - j); if(d > 0 ? s2 < sl : s2 > sl) { sl = s2; bb = j; } }
+      // Q12 (2.20): the swing-breaking candle eB after the touch bb as anchor 2, when it lies in bb's valley area, its line cuts
+      // no candle by more than cutTol ATR and no bar after it up to `to` pokes beyond it by more than fitTol ATR
+      bool q12 = false;
+      if(ZM_bos2 > 0 && eB >= to && eB < bb && d * (X(eB) - X(bb)) >= 0 && d * (X(eB) - X(bb)) <= ZM_vArea * A.At(eB))
+        {
+         double s3 = (X(eB) - pa) / (a - eB); bool ok = true;
+         for(int j = a - 1; j >= to && ok; j--) if(j != eB && d * (pa + s3 * (a - j) - X(j)) > (j > eB ? ZM_cutTol : ZM_fitTol) * A.At(j)) ok = false;
+         if(ok) { bb = eB; q12 = true; }
+        }
+      double pb = X(bb); bool clean = true;
+      double cTol = q12 ? MathMax(tol, ZM_cutTol) : tol;
+      for(int j = a - 1; j > bb; j--) if(d * (pa + ((pb - pa) / (a - bb)) * (a - j) - X(j)) > (cTol > 0 ? cTol * A.At(j) : 1e-9 * MathAbs(pa))) { clean = false; break; }
+      r.a = a; r.b = bb; r.pa = pa; r.pb = pb; r.clean = clean;
+     }
+   // anchor-1 candidates for a line from bar a to swing bar sb, in order, each with its clean tolerance (0 = strict): 2.19
+   // (vArea > 0): a and every bar of its valley / peak area before sb (line-side extreme within vArea ATR of a's), each clean
+   // within wickTol ATR; else a .. a - p1Shift; then (2.18 H1 p1Low, W1 / MN / 3M, Line 1 from a local extreme only) a and
+   // the first higher low after it
+   int Cands(int a, int sb, bool ext, int &ca[], double &ct[])
+     {
+      ArrayResize(ca, 0); ArrayResize(ct, 0);
+      if(ZM_vArea > 0)
+        {
+         ArrayResize(ca, 1); ArrayResize(ct, 1); ca[0] = a; ct[0] = ZM_wickTol;
+         for(int c = a - 1; c > sb; c--)
+            if(d * (X(c) - X(a)) <= ZM_vArea * A.At(c)) { int m = ArraySize(ca); ArrayResize(ca, m + 1); ArrayResize(ct, m + 1); ca[m] = c; ct[m] = ZM_wickTol; }
+         return ArraySize(ca);
+        }
+      for(int sh = 0; sh <= ZM_p1Shift && a - sh > sb; sh++) { int m = ArraySize(ca); ArrayResize(ca, m + 1); ArrayResize(ct, m + 1); ca[m] = a - sh; ct[m] = 0; }
+      if(ext && ZM_p1Low > 0 && htf && a - 1 > sb)
+        {
+         int lo = a - 1;
+         for(int c = a - 1; c > sb; c--) if(Out(X(c), X(lo))) lo = c;
+         int m = ArraySize(ca); ArrayResize(ca, m + 2); ArrayResize(ct, m + 2); ca[m] = a; ct[m] = ZM_fitTol; ca[m + 1] = lo; ct[m + 1] = ZM_fitTol;
+        }
+      return ArraySize(ca);
+     }
+   double Slope(double pa, double pb, int a, int b) { return (pb - pa) / MathMax(1, a - b); }
+   bool Veto(int h, int kk)
+     {
+      if(kk - 1 < 1 || d * (ZmAt(hist[h], kk) - S.C[kk]) > ZM_vetoClose * A.At(kk)) return false;
+      double lv = ZmAt(hist[h], kk - 1);
+      bool back = d > 0 ? S.C[kk - 1] >= lv - ZM_vetoTol * A.At(kk - 1) : S.C[kk - 1] <= lv + ZM_vetoTol * A.At(kk - 1);
+      if(!back) return false;
+      int pv = -1;
+      for(int i = 0; i < ArraySize(sideAll); i++) if((sideAll[i].bar == kk || sideAll[i].bar == kk - 1) && d * (ZmAt(hist[h], sideAll[i].bar) - sideAll[i].p) > 0) { pv = sideAll[i].bar; break; }
+      if(pv < 0) return false;
+      double ex = Y(hist[h].a);
+      for(int j = hist[h].a - 1; j > kk; j--) ex = d > 0 ? MathMax(ex, Y(j)) : MathMin(ex, Y(j));
+      ZmBuilt r; Build(hist[h].a, pv, pv, r);
+      ZmLine rl; ZmMk(rl, d, 0, r.a, r.b, r.pa, r.pb, 0, pv, 4);
+      for(int x = kk - 1; x >= MathMax(1, kk - ZM_vetoBars); x--)
+        {
+         if(x < rl.b && Beyond(rl, x)) return false;
+         if(d > 0 ? Y(x) > ex : Y(x) < ex) { hist[h].b = rl.b; hist[h].pb = rl.pb; hist[h].p2 = pv; hist[h].why = 4; hist[h].touches++; return true; }
+        }
+      return false;
+     }
+   bool Has(int a, int b) { for(int i = 0; i < ArraySize(hist); i++) if(hist[i].a == a && hist[i].b == b) return true; return false; }
+   void LivePush(int h) { int m = ArraySize(live); ArrayResize(live, m + 1); live[m] = h; }
+   bool LiveRemove(int h)
+     {
+      int n = ArraySize(live), k = -1;
+      for(int i = 0; i < n; i++) if(live[i] == h) { k = i; break; }
+      if(k < 0) return false;
+      for(int i = k; i < n - 1; i++) live[i] = live[i + 1];
+      ArrayResize(live, n - 1);
+      return true;
+     }
+   // Q1 (2.19): the break of hist[h] at bar x. wickBrk: the first wick beyond wickTol ATR; else the first close (veto)
+   bool Cut(int h, int x) { return wick ? d * (ZmAt(hist[h], x) - X(x)) > ZM_wickTol * A.At(x) : (Beyond(hist[h], x) && !Veto(h, x)); }
+   // the break of p stands at bar hh (the poke p.k when the trend went on); Q10 (2.20): the break date = the first CLOSE
+   // beyond since the poke; a line of an ended structure (orph) gets no chain
+   void Stand(ZmPendF &p, int hh)
+     {
+      if(brkC) hist[p.h].brokenAt = (hh == p.k || p.c < 0) ? hh : p.c;
+      if(!p.orph) { hasChain = true; chainBar = hist[p.h].p2; chainP = X(hist[p.h].p2); chainBrk = ZM_brkConf == 2 ? hh : p.k; }
+     }
+   // bar hh for a pending line: true = settled (redrawn, or the break stands)
+   bool Settle(ZmPendF &p, int hh)
+     {
+      int h = p.h;
+      bool sideFirst = d > 0 ? S.C[hh] >= S.O[hh] : S.C[hh] < S.O[hh];          // the OHLC path: the line-side extreme first
+      bool newExt = hh < p.k && d * (Y(hh) - p.ext) > ZM_wickTol * A.At(hh);    // a visible new extreme
+      bool cf = Beyond(hist[h], hh) && S.cdir(hh) == -d && !S.basing(hh);      // a departure candle closing beyond: confirmed
+      if(p.c < 0 && Beyond(hist[h], hh)) p.c = hh;
+      if(cf && !(newExt && !sideFirst)) { Stand(p, hh); return true; }
+      if(!newExt) return false;
+      if(p.orph || ZM_redraw == 0) { Stand(p, p.k); return true; }            // the trend went on, no redraw: broken at the poke
+      int nb = -1; double sl = 0;
+      for(int c = hist[h].b - 1; c >= hh; c--)
+        {
+         if(c == hh && !sideFirst) continue;
+         double s2 = (X(c) - hist[h].pa) / (hist[h].a - c);
+         if(nb < 0 || (d > 0 ? s2 < sl : s2 > sl)) { nb = c; sl = s2; }
+        }
+      if(nb < 0 || !SlopeOk(hist[h].a, hist[h].pa, nb, X(nb))) { Stand(p, p.k); return true; }
+      hist[h].b = nb; hist[h].pb = X(nb); hist[h].p2 = nb; hist[h].brokenAt = -1; hist[h].why = 17; hist[h].touches++;   // redrawn: the new pivot 2
+      LivePush(h);
+      if(hasChain && chainBrk == p.k) hasChain = false;
+      return true;
+     }
+   void Run(int h, int from, int to);                    // defined after the class (PendOn and Run call each other)
+   // hist[h] broken at x (>= j): the break stands, or it waits for a new extreme / a confirming candle, bars x .. j known
+   void PendOn(int h, int x, int j, bool orphan)
+     {
+      double ext = Y(hist[h].a);
+      for(int q = hist[h].a - 1; q >= x; q--) ext = d > 0 ? MathMax(ext, Y(q)) : MathMin(ext, Y(q));
+      ZmPendF p; p.h = h; p.k = x; p.ext = ext; p.orph = orphan; p.c = -1;
+      if(!(wick && (ZM_redraw > 0 || brkC))) { Stand(p, x); return; }
+      for(int q = x; q >= j; q--)
+        {
+         if(!Settle(p, q)) continue;
+         if(hist[h].brokenAt < 0 && q > j) { LiveRemove(h); Run(h, q - 1, j); }   // redrawn: its own life up to j
+         return;
+        }
+      int m = ArraySize(pend); ArrayResize(pend, m + 1); pend[m] = p;
+     }
+   void Broke(int h, int x)
+     {
+      hist[h].brokenAt = x;
+      if(LiveRemove(h)) PendOn(h, x, x, false);
+     }
+   void Born(ZmLine &t, int j)
+     {
+      if(Has(t.a, t.b)) return;                            // the same line already drawn
+      int h = ArraySize(hist); ArrayResize(hist, h + 1); ArrayResize(third, h + 1); hist[h] = t; third[h] = -1;
+      Run(h, hist[h].b - 1, j);
+     }
+   // a line from bar a (or an anchor-1 candidate after it, the first clean one) to swing s, anchor 2 at the hull touch up to j
+   bool LineFrom(int a, ZmPivot &s, int j, int why, int whyShift, int steeper)
+     {
+      int ca[]; double ct[];
+      int nc = Cands(a, s.bar, why == 0 || why == 12, ca, ct);
+      for(int c = 0; c < nc; c++)
+        {
+         ZmBuilt r; Build(ca[c], s.bar, j, r, ct[c], evB);
+         if(!r.clean) continue;
+         if(!SlopeOk(r.a, r.pa, r.b, r.pb)) return false;
+         if(steeper >= 0)
+           {
+            double s1 = Slope(r.pa, r.pb, r.a, r.b), s2 = Slope(hist[steeper].pa, hist[steeper].pb, hist[steeper].a, hist[steeper].b);
+            if(!(d > 0 ? s1 > s2 : s1 < s2)) return false;
+           }
+         if(Has(r.a, r.b)) return true;
+         ZmLine t; ZmMk(t, d, 0, r.a, r.b, r.pa, r.pb, j, s.bar, ca[c] != a ? whyShift : why); Born(t, j);
+         return true;
+        }
+      return false;
+     }
+   bool Step(int j)
+     {
+      bool confirmed = false;
+      for(int i = 0; i < ArraySize(pend); i++)              // Q1 / Q10: the waiting lines - redraw or stand
+        {
+         if(pend[i].k <= j) continue;
+         ZmPendF q = pend[i];
+         bool done = Settle(q, j);
+         pend[i] = q;
+         if(!done) continue;
+         int np = ArraySize(pend);
+         for(int x = i; x < np - 1; x++) pend[x] = pend[x + 1];
+         ArrayResize(pend, np - 1);
+         i--;
+        }
+      int cp[]; ArrayCopy(cp, live);
+      for(int i = 0; i < ArraySize(cp); i++)
+        {
+         int h = cp[i];
+         if(j >= hist[h].b) continue;
+         if(wick ? Cut(h, j) : Beyond(hist[h], j)) { if(wick || !Veto(h, j)) Broke(h, j); }   // (a vetoed close rotated the line)
+         else if(d * (ZmAt(hist[h], j) - X(j)) > -ZM_fitTol * A.At(j)) hist[h].touches++;
+        }
+      for(int o = 0; o < ArraySize(orph); o++) { int h = orph[o]; if(hist[h].brokenAt < 0 && j < hist[h].b && Cut(h, j)) { hist[h].brokenAt = j; if(brkC) PendOn(h, j, j, true); } }
+      for(; ei < ArraySize(ev) && ev[ei].e >= j; ei++)
+        {
+         ZmPivot sv = ev[ei].s;
+         ZmPivot s0 = ev[ei].s0;
+         evB = ev[ei].B;
+         if(hasChain && !Out(chainP, sv.p)) hasChain = false;     // a swing at / beyond the chain anchor ends the chain
+         if(hasWait && !Out(waitP.p, sv.p)) hasWait = false;
+         if(hasChain && sv.bar <= chainBrk)                      // (1) after a break: chain from the broken anchor 2
+           {
+            int cb = chainBar; hasChain = false;
+            if(LineFrom(cb, sv, j, 3, 9, -1)) continue;
+            if(s0.bar < cb && LineFrom(s0.bar, sv, j, 0, 1, -1)) continue;   // cut by a newer swing: from that swing
+            waitP = sv; hasWait = true; continue;
+           }
+         int L = -1;
+         for(int i = 0; i < ArraySize(live); i++) if(L < 0 || hist[live[i]].born < hist[L].born) L = live[i];
+         double gap = L >= 0 ? d * (sv.p - ZmAt(hist[L], sv.bar)) : 0;
+         if(L >= 0 && sv.bar < hist[L].b && gap < ZM_touchTol * A.At(sv.bar))   // a touch of the live line (or a wick through it)
+           {
+            if(third[L] < 0) third[L] = sv.bar;
+            continue;
+           }
+         if(L >= 0 && sv.bar < hist[L].b && gap > 0)
+           {
+            if(third[L] >= 0 && sv.bar < third[L] && LineFrom(third[L], sv, j, 14, 15, -1)) { third[L] = -1; continue; }   // (2a) after a 3rd touch
+            if(gap >= ZM_nestGap * A.At(sv.bar) && LineFrom(hist[L].p2, sv, j, 10, 11, L)) continue;                     // (2b) nested
+            if(s0.bar < hist[L].b && LineFrom(s0.bar, sv, j, 12, 13, -1)) continue;                                     // (2c) inner structure
+            continue;
+           }
+         if(L >= 0) continue;
+         if(hasWait && sv.bar < waitP.bar)                       // (3) Line 1 from a counter swing
+           {
+            ZmPivot w = waitP; hasWait = false;
+            if(LineFrom(w.bar, sv, j, 2, 8, -1)) continue;
+            if(s0.bar < w.bar && LineFrom(s0.bar, sv, j, 0, 1, -1)) continue;
+            waitP = sv; hasWait = true; continue;
+           }
+         bool made = false;                                      // (4) a new structure from the local extreme s0
+         int ca[]; double ct[];
+         int nc = Cands(s0.bar, sv.bar, true, ca, ct);
+         for(int c = 0; c < nc; c++)
+           {
+            int a = ca[c];
+            ZmBuilt r; Build(a, sv.bar, j, r, ct[c], evB);
+            if(!r.clean) continue;
+            if(!SlopeOk(r.a, r.pa, r.b, r.pb)) break;
+            ZmLine t; ZmMk(t, d, 0, r.a, r.b, r.pa, r.pb, j, sv.bar, a != s0.bar ? 1 : 0); Born(t, j);
+            made = true;
+            break;
+           }
+         if(!made) { waitP = sv; hasWait = true; }
+         confirmed = true;
+        }
+      evB = -1;
+      return confirmed;
+     }
+   void EndStructure()
+     {
+      hasWait = false; hasChain = false;
+      if(brkC) { for(int i = 0; i < ArraySize(pend); i++) pend[i].orph = true; }   // Q10: they still wait (no redraw, no chain)
+      else ArrayResize(pend, 0);
+      for(int i = 0; i < ArraySize(live); i++) { int m = ArraySize(orph); ArrayResize(orph, m + 1); orph[m] = live[i]; }
+      ArrayResize(live, 0);
+     }
+   // Q10: a line still waiting for its break to be confirmed (or redrawn) at the last bar is live (the poke is provisional)
+   void Finish() { if(brkC) for(int i = 0; i < ArraySize(pend); i++) hist[pend[i].h].brokenAt = -1; }
+  };
+// the life of hist[h] over bars from .. to (from older): live at the end, or broken (and pending / standing)
+void ZmDirF::Run(int h, int from, int to)
+  {
+   for(int x = MathMin(from, hist[h].b - 1); x >= to; x--) if(Cut(h, x)) { hist[h].brokenAt = x; PendOn(h, x, to, false); return; }
+   LivePush(h);
+  }
+// both directions + every momentum line, sorted newest anchor first (zvModel.ts zmLines)
+int ZmLines(RxSer &S, ZmAtrC &A, ZmPivot &piv[], ZmLine &out[])
+  {
+   ArrayResize(out, 0);
+   if(ZM_lineMode == 1)
+     {
+      ZmDirF U, D;
+      U.Init(S, A, piv, 1); D.Init(S, A, piv, -1);
+      for(int j = S.n - 2; j >= 1; j--)
+        {
+         bool u = U.Step(j), dn = D.Step(j);
+         if(u) D.EndStructure();
+         if(dn) U.EndStructure();
+        }
+      U.Finish(); D.Finish();
+      for(int i = 0; i < ArraySize(U.hist); i++) { int m = ArraySize(out); ArrayResize(out, m + 1); out[m] = U.hist[i]; }
+      for(int i = 0; i < ArraySize(D.hist); i++) { int m = ArraySize(out); ArrayResize(out, m + 1); out[m] = D.hist[i]; }
+     }
+   else
+     {
+      ZmDir U, D;
+      U.Init(S, A, piv, 1); D.Init(S, A, piv, -1);
+      for(int j = S.n - 2; j >= 1; j--)
+        {
+         bool u = U.Step(j), dn = D.Step(j);
+         if(u) D.EndStructure();
+         if(dn) U.EndStructure();
+        }
+      for(int i = 0; i < ArraySize(U.hist); i++) if(!U.del[i]) { int m = ArraySize(out); ArrayResize(out, m + 1); out[m] = U.hist[i]; }
+      for(int i = 0; i < ArraySize(D.hist); i++) if(!D.del[i]) { int m = ArraySize(out); ArrayResize(out, m + 1); out[m] = D.hist[i]; }
+     }
+   for(int i = 0; i < ArraySize(piv); i++) ZmMomAdd(S, A, piv, i, out);
+   int n = ArraySize(out);
+   for(int i = 1; i < n; i++)                          // a desc, b desc, dir asc (stable)
+     {
+      ZmLine v = out[i]; int x = i - 1;
+      while(x >= 0 && (out[x].a < v.a || (out[x].a == v.a && (out[x].b < v.b || (out[x].b == v.b && out[x].dir > v.dir))))) { out[x + 1] = out[x]; x--; }
+      out[x + 1] = v;
+     }
+   return n;
+  }
+
+// ---- 4. zones (SPEC 1.10) + the owner's reasons (2026-10-30) ----
+int ZmTests(RxSer &S, RxZone &z)            // zonecore.tests with FX_PARAMS (emo_touch): separate visits to the proximal
+  {
+   bool away = true, inT = false; int n = 0;
+   int stop = z.removed ? z.removedBar : 0;
+   for(int j = z.saBar - 1; j > MathMax(stop, 0); j--)
+     {
+      double a = z.dir > 0 ? S.L[j] : S.H[j];
+      bool touch = z.dir > 0 ? a <= z.prox : a >= z.prox;
+      if(touch) { if(!inT && away) { n++; inT = true; away = false; } } else { away = true; inT = false; }
+     }
+   return n;
+  }
+int ZmRunEnd(RxSer &S, ZmZone &z) { for(int j = z.legBar - 1; j >= 1; j--) if(z.dir > 0 ? S.L[j] <= z.prox : S.H[j] >= z.prox) return j; return 1; }
+void ZmReasons(RxSer &S, ZmZone &zs[], ZmLine &lines[], ZmPivot &piv[])
+  {
+   int nz = ArraySize(zs);
+   for(int i = 0; i < nz; i++)
+     {
+      int end = MathMax(1, MathMin(ZmRunEnd(S, zs[i]), zs[i].legBar));
+      zs[i].reasons = 0; zs[i].nRemoved = 0; zs[i].brokePivot = -1;
+      int sw = -1;                                           // R1: the newest confirmed swing before the base, closed beyond
+      for(int k = 0; k < ArraySize(piv); k++) if(piv[k].conf >= 0 && piv[k].t == zs[i].dir && piv[k].bar > zs[i].base1 && piv[k].conf >= zs[i].legBar && (sw < 0 || piv[k].bar < piv[sw].bar)) sw = k;
+      if(sw < 0) for(int k = 0; k < ArraySize(piv); k++) if(piv[k].t == zs[i].dir && piv[k].bar > zs[i].base1 && (sw < 0 || piv[k].bar < piv[sw].bar)) sw = k;
+      bool hasSw = sw >= 0; double swP = hasSw ? piv[sw].p : 0; int swBar = hasSw ? piv[sw].bar : -1;
+      if(ZM_zoneSwing > 0)                                   // 2.17: the nearest N-bar swing of the TF before the base
+        {
+         hasSw = false;
+         int N = ZM_zoneSwing;
+         for(int j = zs[i].base1 + 1; j < S.n - 1 - N; j++)
+           {
+            bool ok = true;
+            for(int h = 1; h <= N && ok; h++)
+              {
+               double xj = zs[i].dir > 0 ? S.H[j] : S.L[j], xa = zs[i].dir > 0 ? S.H[j - h] : S.L[j - h], xb = zs[i].dir > 0 ? S.H[j + h] : S.L[j + h];
+               if(zs[i].dir > 0 ? xa > xj || xb > xj : xa < xj || xb < xj) ok = false;
+              }
+            if(ok) { hasSw = true; swBar = j; swP = zs[i].dir > 0 ? S.H[j] : S.L[j]; break; }
+           }
+        }
+      if(hasSw)
+         for(int j = zs[i].legBar; j >= end; j--) if(zs[i].dir > 0 ? S.C[j] > swP : S.C[j] < swP) { zs[i].reasons |= 1; zs[i].brokePivot = swBar; break; }
+      for(int k = 0; k < ArraySize(lines); k++)                // R2: a live opposite trend line closed through
+         if(lines[k].kind == 0 && lines[k].dir == -zs[i].dir && lines[k].b > zs[i].legBar && lines[k].brokenAt >= end && lines[k].brokenAt <= zs[i].legBar) { zs[i].reasons |= 2; break; }
+      for(int k = 0; k < nz; k++)                              // R3: older opposite zones closed through
+         if(zs[k].dir == -zs[i].dir && zs[k].legBar > zs[i].legBar && zs[k].removed && zs[k].removedBar <= zs[i].legBar && zs[k].removedBar >= end) zs[i].nRemoved++;
+      if(zs[i].nRemoved > 0) zs[i].reasons |= 4;
+      zs[i].strong = zs[i].nRemoved > 0;
+      zs[i].arrival = zs[i].reasons == 7;
+      // Q10 (2.20, owner: "the bullish candle broke the trendline, and it is now kind of an arrival zone"): the zone whose
+      // leg-out candle is the candle that broke an opposite trend line (closing beyond it) is an arrival zone too
+      int lb = zs[i].legBar;
+      if(!zs[i].arrival && ZM_brkConf > 0 && ZM_wickBrk > 0 && lb >= 1)
+         for(int k = 0; k < ArraySize(lines); k++)
+            if(lines[k].kind == 0 && lines[k].dir == -zs[i].dir && lines[k].brokenAt == lb && (zs[i].dir > 0 ? S.C[lb] > ZmAt(lines[k], lb) : S.C[lb] < ZmAt(lines[k], lb))) { zs[i].arrival = true; break; }
+     }
+  }
+string ZmReasonTag(ZmZone &z)
+  {
+   string t = "";
+   if((z.reasons & 1) != 0) t += "BOS";
+   if((z.reasons & 2) != 0) t += (t == "" ? "" : " ") + "CHoCH";
+   if(z.nRemoved > 0) t += (t == "" ? "" : " ") + "x" + IntegerToString(z.nRemoved) + " removed";
+   return t;
+  }
+string ZmPattern(int p) { return p == 0 ? "RBR" : (p == 1 ? "DBR" : (p == 2 ? "DBD" : "RBD")); }
+void ZmZonePush(ZmZone &zs[], ZmZone &z) { int m = ArraySize(zs); ArrayResize(zs, m + 1); zs[m] = z; }
+int ZmZones(RxSer &S, ZmAtrC &A, ZmLine &lines[], ZmPivot &piv[], ZmZone &zs[])
+  {
+   ArrayResize(zs, 0);
+   if(S.n > 12 && S.atr(1) > 0)
+     {
+      RxParams p; RxParamsFX(p);
+      RxZone bz[]; zcDetect(S, p, bz);
+      for(int i = 0; i < ArraySize(bz); i++)
+        {
+         ZmZone z; z.dir = bz[i].dir; z.prox = bz[i].prox; z.dist = bz[i].dist; z.base0 = bz[i].legBar + 1; z.base1 = bz[i].legBar + bz[i].baseN; z.legBar = bz[i].legBar;
+         z.pattern = bz[i].dir > 0 ? (bz[i].cont ? 0 : 1) : (bz[i].cont ? 2 : 3); z.range = false; z.strong = false; z.arrival = false;
+         z.touches = ZmTests(S, bz[i]); z.removed = bz[i].removed; z.removedBar = bz[i].removed ? bz[i].removedBar : -1; z.reasons = 0; z.nRemoved = 0; z.brokePivot = -1; z.pivot = false;
+         ZmZonePush(zs, z);
+        }
+     }
+   if(S.tf == 10080 || S.tf == 43200 || S.tf == RX_Q)       // HTF range bases (realignment targets)
+     {
+      int lastL = -1;
+      for(int L = S.n - 2; L >= 1; L--)
+         for(int dd = 0; dd < 2; dd++)
+           {
+            int d = dd == 0 ? 1 : -1;
+            double top = -DBL_MAX, bot = DBL_MAX; int cnt = 0;
+            for(int i = L + 1; i < S.n - 1 && cnt < ZM_rangeBaseMax; i++)
+              {
+               double t2 = MathMax(top, MathMax(S.O[i], S.C[i])), b2 = MathMin(bot, MathMin(S.O[i], S.C[i]));
+               if(t2 - b2 > ZM_rangeBaseATR * A.At(L + 1)) break;
+               top = t2; bot = b2; cnt++;
+              }
+            if(cnt < 3) continue;
+            if(!(d > 0 ? S.C[L] > top && S.C[L + 1] <= top : S.C[L] < bot && S.C[L + 1] >= bot)) continue;
+            if(L == lastL) continue;
+            ZmZone z; z.dir = d; z.prox = d > 0 ? top : bot; z.dist = d > 0 ? bot : top; z.base0 = L + 1; z.base1 = L + cnt; z.legBar = L;
+            z.pattern = d > 0 ? (S.cdir(L + cnt + 1) > 0 ? 0 : 1) : (S.cdir(L + cnt + 1) < 0 ? 2 : 3); z.range = true;
+            z.strong = false; z.arrival = false; z.touches = 0; z.removed = false; z.removedBar = -1; z.reasons = 0; z.nRemoved = 0; z.brokePivot = -1; z.pivot = false;
+            bool away = true, inT = false;
+            for(int j = L - 1; j >= 1; j--)
+              {
+               if(d > 0 ? S.C[j] < z.dist : S.C[j] > z.dist) { z.removed = true; z.removedBar = j; break; }
+               bool touch = d > 0 ? S.L[j] <= z.prox : S.H[j] >= z.prox;
+               if(touch) { if(!inT && away) { z.touches++; inT = true; away = false; } } else { away = true; inT = false; }
+              }
+            ZmZonePush(zs, z); lastL = L;
+           }
+     }
+   if(ZM_pivZones > 0)                                     // 2.17: each real pivot's candle (+ the basing candles at the turn) = a reversal zone
+      for(int k = 0; k < ArraySize(piv); k++)
+        {
+         int b = piv[k].bar, d = -piv[k].t;
+         if(b < 2 || piv[k].conf < 0) continue;
+         bool cov = false;
+         if(ZM_pivZones != 3) for(int q = 0; q < ArraySize(zs) && !cov; q++) if(zs[q].dir == d && zs[q].base1 >= b && zs[q].base0 <= b) cov = true;
+         if(cov) continue;
+         int b0 = b, b1 = b;
+         if(ZM_pivZones == 3 && !S.basing(b) && S.cdir(b) == -d)
+           {
+            // H3 (2.18): the pivot candle is the last leg-in candle (a departure INTO the extreme): the zone is the basing
+            // candle(s) after it, before the leg-out (none: the pivot candle)
+            int e = b;
+            while(e - 1 >= 2 && S.basing(e - 1) && b - e < 6) e--;
+            if(e < b) { b0 = e; b1 = b - 1; }
+           }
+         else if(ZM_pivZones > 1)
+           {
+            while(b1 + 1 < S.n - 1 && S.basing(b1 + 1) && b1 - b0 < 5) b1++;
+            while(b0 - 1 >= 2 && S.basing(b0 - 1) && b1 - b0 < 5) b0--;
+           }
+         if(ZM_pivZones == 3)                                  // H3: a detected base already holds that base
+            for(int q = 0; q < ArraySize(zs) && !cov; q++) if(zs[q].dir == d && !zs[q].range && zs[q].base1 >= b1 && zs[q].base0 <= b0) cov = true;
+         if(cov) continue;
+         double prox = d > 0 ? -DBL_MAX : DBL_MAX;
+         for(int i = b0; i <= b1; i++) prox = d > 0 ? MathMax(prox, MathMax(S.O[i], S.C[i])) : MathMin(prox, MathMin(S.O[i], S.C[i]));
+         double dist = d > 0 ? S.L[b] : S.H[b];
+         if(ZM_pivZones == 3)                                  // H3: distal at the zone candles' own extreme wick
+           {
+            dist = d > 0 ? DBL_MAX : -DBL_MAX;
+            for(int i = b0; i <= b1; i++) dist = d > 0 ? MathMin(dist, S.L[i]) : MathMax(dist, S.H[i]);
+           }
+         if(MathAbs(prox - dist) <= 0) continue;
+         ZmZone z; z.dir = d; z.prox = prox; z.dist = dist; z.base0 = b0; z.base1 = b1; z.legBar = b0 - 1; z.pattern = d > 0 ? 1 : 3; z.range = false;
+         z.strong = false; z.arrival = false; z.touches = 0; z.removed = false; z.removedBar = -1; z.reasons = 0; z.nRemoved = 0; z.brokePivot = -1; z.pivot = true;
+         bool away = false, inT = false;
+         for(int j = b0 - 1; j >= 1; j--)
+           {
+            if(d > 0 ? S.C[j] < z.dist : S.C[j] > z.dist) { z.removed = true; z.removedBar = j; break; }
+            bool touch = d > 0 ? S.L[j] <= z.prox : S.H[j] >= z.prox;
+            if(touch) { if(!inT && away) { z.touches++; inT = true; away = false; } } else { away = true; inT = false; }
+           }
+         ZmZonePush(zs, z);
+        }
+   ZmReasons(S, zs, lines, piv);
+   int n = ArraySize(zs);
+   for(int i = 1; i < n; i++) { ZmZone v = zs[i]; int x = i - 1; while(x >= 0 && zs[x].legBar < v.legBar) { zs[x + 1] = zs[x]; x--; } zs[x + 1] = v; }
+   return n;
+  }
+
+// ---- 5. trend state (SPEC 1.9) ----
+int ZmLastBefore(ZmPivot &seen[], int t, int bar) { for(int i = ArraySize(seen) - 1; i >= 0; i--) if(seen[i].t == t && seen[i].bar > bar) return i; return -1; }
+void ZmTrendState(RxSer &S, ZmPivot &piv[], ZmTrend &st)
+  {
+   ZmPivot conf[]; int nc = 0;
+   for(int i = 0; i < ArraySize(piv); i++) if(piv[i].conf >= 0) { ArrayResize(conf, nc + 1); conf[nc++] = piv[i]; }
+   for(int i = 1; i < nc; i++) { ZmPivot v = conf[i]; int x = i - 1; while(x >= 0 && (conf[x].conf < v.conf || (conf[x].conf == v.conf && conf[x].bar < v.bar))) { conf[x + 1] = conf[x]; x--; } conf[x + 1] = v; }
+   st.trend = 0; st.ext = 0; st.extBar = -1; st.sl = 0; st.slBar = -1; st.lo = 0; st.hi = 0; st.from = 0;
+   int tr = 0; bool broke = false, beyondSl = false, hasExt = false, hasSl = false;
+   ZmPivot ext, sl; ext.bar = -1; ext.p = 0; ext.t = 0; ext.conf = -1; sl = ext;
+   ZmPivot seen[]; int ns = 0, ci = 0;
+   for(int j = S.n - 2; j >= 1; j--)
+     {
+      for(; ci < nc && conf[ci].conf >= j; ci++)
+        {
+         ZmPivot p = conf[ci];
+         ArrayResize(seen, ns + 1); int x = ns - 1;
+         while(x >= 0 && seen[x].bar < p.bar) { seen[x + 1] = seen[x]; x--; }
+         seen[x + 1] = p; ns++;
+         if(tr == 0)
+           {
+            int pk[2], vl[2];                                     // the newest two peaks / valleys (seen oldest first)
+            pk[0] = -1; pk[1] = -1; vl[0] = -1; vl[1] = -1;
+            int np = 0, nv = 0;
+            for(int i = 0; i < ns; i++) { if(seen[i].t > 0) { pk[0] = pk[1]; pk[1] = i; np++; } else { vl[0] = vl[1]; vl[1] = i; nv++; } }
+            if(np >= 2 && nv >= 2)
+              {
+               if(seen[pk[1]].p > seen[pk[0]].p && seen[vl[1]].p > seen[vl[0]].p && p.t > 0)
+                 { tr = 1; ext = p; hasExt = true; int k = ZmLastBefore(seen, -1, p.bar); hasSl = k >= 0; if(hasSl) sl = seen[k]; broke = false; beyondSl = false; }
+               else if(seen[pk[1]].p < seen[pk[0]].p && seen[vl[1]].p < seen[vl[0]].p && p.t < 0)
+                 { tr = -1; ext = p; hasExt = true; int k = ZmLastBefore(seen, 1, p.bar); hasSl = k >= 0; if(hasSl) sl = seen[k]; broke = false; beyondSl = false; }
+              }
+            continue;
+           }
+         int d = tr;
+         if(p.t == d && (d > 0 ? p.p > ext.p : p.p < ext.p))
+           { ext = p; int k = ZmLastBefore(seen, -d, p.bar); hasSl = k >= 0; if(hasSl) sl = seen[k]; broke = false; beyondSl = false; continue; }
+         if(broke && p.t == -d && hasSl && (d > 0 ? p.p < sl.p : p.p > sl.p)) beyondSl = true;
+         if(broke && beyondSl && p.t == d && (d > 0 ? p.p < ext.p : p.p > ext.p))
+           {
+            int lll = -1;
+            for(int i = 0; i < ns; i++) if(seen[i].t == -d && seen[i].bar > p.bar && seen[i].bar < ext.bar && (lll < 0 || (d > 0 ? seen[i].p < seen[lll].p : seen[i].p > seen[lll].p))) lll = i;
+            if(lll < 0) continue;
+            tr = -d; ext = seen[lll];
+            int k = ZmLastBefore(seen, d, ext.bar);
+            if(k >= 0) sl = seen[k]; else sl = p;
+            hasSl = true; broke = false; beyondSl = false;
+           }
+        }
+      if(tr != 0 && !broke && hasSl && (tr > 0 ? S.C[j] < sl.p : S.C[j] > sl.p)) broke = true;
+     }
+   st.from = tr;
+   if(tr == 0 || !hasExt || !hasSl) return;
+   st.ext = ext.p; st.extBar = ext.bar; st.sl = sl.p; st.slBar = sl.bar;
+   double lo = MathMin(ext.p, sl.p), hi = MathMax(ext.p, sl.p);
+   if(broke) { st.trend = 0; st.lo = lo; st.hi = hi; return; }
+   double extZone = tr > 0 ? MathMin(S.O[ext.bar], S.C[ext.bar]) : MathMax(S.O[ext.bar], S.C[ext.bar]);
+   double slZone = tr > 0 ? MathMax(S.O[sl.bar], S.C[sl.bar]) : MathMin(S.O[sl.bar], S.C[sl.bar]);
+   bool lh = false, reExt = false, reSl = false;
+   for(int i = 0; i < nc; i++)
+     {
+      if(conf[i].bar >= ext.bar) continue;
+      if(conf[i].t == tr) { lh = true; if(tr > 0 ? conf[i].p >= extZone : conf[i].p <= extZone) reExt = true; }
+      if(conf[i].t == -tr && (tr > 0 ? conf[i].p <= slZone : conf[i].p >= slZone)) reSl = true;
+     }
+   st.trend = lh && reExt && reSl ? 0 : tr;
+   if(st.trend == 0) { st.lo = lo; st.hi = hi; }
+  }
+
+// ---- one TF, the loader ----
+class ZmTfR
+  {
+public:
+   string name; int m; bool ok; int digits; double price; int leg;
+   RxSer S; ZmAtrC A;
+   ZmPivot piv[]; ZmLine lines[]; ZmZone zones[]; ZmTrend st;
+   void Read(double px)
+     {
+      A.Init(S);
+      ZmPivots(S, A, piv);
+      ZmLines(S, A, piv, lines);
+      ZmZones(S, A, lines, piv, zones);
+      ZmTrendState(S, piv, st);
+      int np = ArraySize(piv);
+      leg = np > 0 ? piv[np - 1].t : 0;
+      price = px; ok = true;
+     }
+  };
+// closed bars of TF m (all history up to ZM_MAXB), phantom = price (<= 0: the newest close); 3M = closed quarters of MN
+bool ZmLoad(string sym, int m, double price, RxSer &S)
+  {
+   ENUM_TIMEFRAMES tf = RxTfEnum(m);
+   if(tf == PERIOD_CURRENT) return false;
+   int avail = iBars(sym, tf) - 1;
+   if(avail < 20) return false;
+   if(m != RX_Q)
+     {
+      int nc = MathMin(avail, ZM_MAXB);
+      for(int i = 1; i <= nc; i++) if(iTime(sym, tf, i) == 0 || iHigh(sym, tf, i) <= 0) { nc = i - 1; break; }   // a hole: keep the newer bars
+      if(nc < 20) return false;
+      S.Alloc(nc, m);
+      for(int i = 1; i <= nc; i++) { S.O[i] = iOpen(sym, tf, i); S.H[i] = iHigh(sym, tf, i); S.L[i] = iLow(sym, tf, i); S.C[i] = iClose(sym, tf, i); S.T[i] = iTime(sym, tf, i); }
+      S.Finish(price > 0 ? price : S.C[1]);
+      return true;
+     }
+   return RxLoad(sym, m, price, S);      // 3M: closed quarters (zonecore.toQuarters), at most RX_MAXB of them
+  }
+
+// ---- top-down (SPEC 2.5 - 2.7): the model globals every consumer reads ----
+#define ZM_NTF 7
+string   ZmChainName[ZM_NTF] = {"3M", "MN", "W1", "D1", "H4", "H1", "M15"};
+int      ZmChainMin[ZM_NTF]  = {RX_Q, 43200, 10080, 1440, 240, 60, 15};
+ZmTfR    gZmT[ZM_NTF];
+int      gZmIdx[ZM_NTF];             // the loaded TFs in chain order (index into gZmT)
+int      gZmN = 0, gZmChart = -1, gZmB = -1, gZmS = -1, gZmC = -1;   // positions in gZmIdx
+int      gZmPhase[ZM_NTF];           // per position: 1 impulse, 2 correction, 0 range
+int      gZmAllowed[ZM_NTF];
+bool     gZmOk = false, gZmMissing = false;
+int      gZmBias = 0;
+bool     gZmHasTarget = false; int gZmTgtTf = -1, gZmTgtZone = -1, gZmTgtLineTf = -1, gZmTgtLine = -1; double gZmTgtValue = 0;
+string   gZmStructure = "", gZmDirection = "", gZmBiasTxt = "", gZmNow = "", gZmTarget = "-", gZmThen = "-", gZmFlip = "-";
+int      ZmChainPos(int m) { for(int i = 0; i < ZM_NTF; i++) if(ZmChainMin[i] == m) return i; return -1; }
+// the chain position a chart TF prints down to: MT5-only TFs use the nearest standard TF below (H2 / H3 -> H1, H6 - H12 -> H4)
+int      ZmChartPos(int chartMin)
+  {
+   if(chartMin >= RX_Q) return 0; if(chartMin >= 43200) return 1; if(chartMin >= 10080) return 2; if(chartMin >= 1440) return 3;
+   if(chartMin >= 240) return 4; if(chartMin >= 60) return 5; return 6;
+  }
+string ZmTrendWord(int t) { return t > 0 ? "UP" : (t < 0 ? "DOWN" : "SIDEWAYS"); }
+double ZmLo(ZmZone &z) { return MathMin(z.prox, z.dist); }
+double ZmHi(ZmZone &z) { return MathMax(z.prox, z.dist); }
+double ZmGap(double v, ZmZone &z) { return v < ZmLo(z) ? ZmLo(z) - v : (v > ZmHi(z) ? v - ZmHi(z) : 0); }
+bool   ZmZoneOk(ZmZone &z, int dirP) { return z.dir == dirP && !z.removed && z.touches <= 1; }
+// the live main trend line of dir (zvModel.ts zmMainLine): the newest-born one not drawn inside another, else the newest
+int    ZmLiveLine(ZmTfR &t, int dir)
+  {
+   int best = -1, any = -1;
+   for(int i = 0; i < ArraySize(t.lines); i++)
+     {
+      if(t.lines[i].kind != 0 || t.lines[i].dir != dir || t.lines[i].brokenAt >= 0) continue;
+      if(any < 0 || t.lines[i].born < t.lines[any].born) any = i;
+      if(!ZmInner(t.lines[i].why) && (best < 0 || t.lines[i].born < t.lines[best].born)) best = i;
+     }
+   return best >= 0 ? best : any;
+  }
+// the realignment line on TF t (zvModel.ts zmTarget liveP): the oldest-born live dirP line anchored at / after the parent's
+// structure low (SL) time, else the main live line
+int    ZmTargetLine(ZmTfR &t, int dir, datetime slT, bool hasSl)
+  {
+   int best = -1;
+   if(hasSl)
+      for(int i = 0; i < ArraySize(t.lines); i++)
+        {
+         if(t.lines[i].kind != 0 || t.lines[i].dir != dir || t.lines[i].brokenAt >= 0 || t.S.T[t.lines[i].a] < slT) continue;
+         if(best < 0 || t.lines[i].born > t.lines[best].born) best = i;
+        }
+   return best >= 0 ? best : ZmLiveLine(t, dir);
+  }
+// the realignment target of C (position ci) with parent P (SPEC 1.11)
+void ZmFindTarget(int ci)
+  {
+   gZmHasTarget = false;
+   int c = gZmIdx[ci], p = gZmIdx[ci - 1];
+   int dirP = gZmT[p].st.trend;
+   if(dirP == 0) return;
+   double atrC = gZmT[c].A.At(1);
+   int lts[2]; lts[0] = c; lts[1] = p;
+   bool hasSl = gZmT[p].st.slBar >= 0; datetime slT = hasSl ? gZmT[p].S.T[gZmT[p].st.slBar] : 0;
+   for(int a = 0; a < 2; a++)
+     {
+      int lt = lts[a], li = ZmTargetLine(gZmT[lt], dirP, slT, hasSl);
+      if(li < 0) continue;
+      double v = ZmAt(gZmT[lt].lines[li], 0);
+      for(int b = 0; b < 2; b++)
+        {
+         int zt = lts[b], best = -1;
+         for(int k = 0; k < ArraySize(gZmT[zt].zones); k++)
+           {
+            if(!ZmZoneOk(gZmT[zt].zones[k], dirP) || ZmGap(v, gZmT[zt].zones[k]) != 0) continue;
+            if(best < 0 || ZmHi(gZmT[zt].zones[k]) - ZmLo(gZmT[zt].zones[k]) < ZmHi(gZmT[zt].zones[best]) - ZmLo(gZmT[zt].zones[best])) best = k;
+           }
+         if(best >= 0) { gZmHasTarget = true; gZmTgtTf = zt; gZmTgtZone = best; gZmTgtLineTf = lt; gZmTgtLine = li; gZmTgtValue = v; return; }
+        }
+      for(int b = 0; b < 2; b++)
+        {
+         int zt = lts[b], best = -1;
+         for(int k = 0; k < ArraySize(gZmT[zt].zones); k++)
+           {
+            if(!ZmZoneOk(gZmT[zt].zones[k], dirP) || ZmGap(v, gZmT[zt].zones[k]) > ZM_targetGap * atrC) continue;
+            if(best < 0 || ZmGap(v, gZmT[zt].zones[k]) < ZmGap(v, gZmT[zt].zones[best])) best = k;
+           }
+         if(best >= 0) { gZmHasTarget = true; gZmTgtTf = zt; gZmTgtZone = best; gZmTgtLineTf = lt; gZmTgtLine = li; gZmTgtValue = v; return; }
+        }
+     }
+   double px = gZmT[c].price; int best = -1;
+   for(int k = 0; k < ArraySize(gZmT[c].zones); k++)
+     {
+      ZmZone z = gZmT[c].zones[k];
+      if(!ZmZoneOk(z, dirP) || !(dirP > 0 ? ZmHi(z) <= px : ZmLo(z) >= px)) continue;
+      if(best < 0 || ZmGap(px, z) < ZmGap(px, gZmT[c].zones[best])) best = k;
+     }
+   if(best >= 0) { gZmHasTarget = true; gZmTgtTf = c; gZmTgtZone = best; gZmTgtLineTf = -1; gZmTgtLine = -1; gZmTgtValue = 0; }
+  }
+string ZmNames(int &pos[], int n) { string s = ""; for(int i = 0; i < n; i++) s += (s == "" ? "" : "/") + gZmT[gZmIdx[pos[i]]].name; return s; }
+// the whole model from the loaded TFs (ZmModelRun fills gZmT / gZmIdx first)
+void ZmTopDown(string sym, int chartPos, double price, int dg)
+  {
+   gZmB = -1; gZmS = -1; gZmC = -1;
+   for(int i = 0; i < gZmN; i++)
+     {
+      ZmTfR *t = GetPointer(gZmT[gZmIdx[i]]);
+      int pt = i == 0 ? t.st.trend : gZmT[gZmIdx[i - 1]].st.trend;
+      gZmPhase[i] = pt == 0 ? 0 : (t.leg == pt ? 1 : 2);
+      if(gZmB < 0 && t.st.trend != 0) gZmB = i;
+     }
+   if(gZmB >= 0) for(int i = gZmB + 1; i < MathMax(gZmB + 1, gZmN - 1); i++) if(gZmT[gZmIdx[i]].st.trend == 0) { gZmS = i; break; }
+   for(int i = 1; i < gZmN && gZmC < 0; i++) { int a = gZmT[gZmIdx[i]].st.trend, b = gZmT[gZmIdx[i - 1]].st.trend; if(a != 0 && b != 0 && a != b) gZmC = i; }
+   if(gZmC < 0) for(int i = 1; i < gZmN; i++) if(gZmPhase[i] == 2) { gZmC = i; break; }
+   gZmHasTarget = false;
+   if(gZmC >= 1) ZmFindTarget(gZmC);
+   gZmBias = gZmS >= 0 ? 0 : (gZmB >= 0 ? gZmT[gZmIdx[gZmB]].st.trend : 0);
+   bool xau = StringFind(sym, "XAU") >= 0;
+   bool inTarget = gZmHasTarget && ZmGap(price, gZmT[gZmTgtTf].zones[gZmTgtZone]) == 0;
+   for(int i = 0; i < gZmN; i++)
+     {
+      int side = 0, cd = gZmC >= 0 ? gZmT[gZmIdx[gZmC]].st.trend : 0;
+      if(xau && gZmT[gZmIdx[i]].name == "M15") side = 0;
+      else if(gZmS >= 0 && i > gZmS) side = 0;
+      else if(gZmC >= 0 && i >= gZmC) side = inTarget ? 0 : (gZmPhase[i] == 1 ? cd : 0);
+      else if(gZmC < 0 && gZmBias != 0 && gZmPhase[i] == 1) side = gZmBias;
+      gZmAllowed[i] = side;
+     }
+   // A. STRUCTURE (down to the chart TF)
+   gZmStructure = "";
+   for(int i = 0; i < gZmN; i++)
+     {
+      ZmTfR *t = GetPointer(gZmT[gZmIdx[i]]);
+      if(ZmChainPos(t.m) > chartPos) continue;
+      string seg;
+      if(t.st.trend == 0) seg = t.name + " SIDEWAYS " + DoubleToString(t.st.lo, dg) + "-" + DoubleToString(t.st.hi, dg);
+      else
+        {
+         string w = gZmPhase[i] == 0 ? "in " + gZmT[gZmIdx[i == 0 ? 0 : i - 1]].name + " range" : (gZmPhase[i] == 1 ? "impulse" : "correction");
+         seg = t.name + " " + ZmTrendWord(t.st.trend) + " " + w;
+         if(i == gZmC && gZmHasTarget) seg += " -> " + DoubleToString(ZmLo(gZmT[gZmTgtTf].zones[gZmTgtZone]), dg) + "-" + DoubleToString(ZmHi(gZmT[gZmTgtTf].zones[gZmTgtZone]), dg);
+        }
+      gZmStructure += (gZmStructure == "" ? "" : "  |  ") + seg;
+     }
+   for(int c = 0; c <= chartPos; c++)
+     {
+      bool have = false;
+      for(int i = 0; i < gZmN; i++) if(ZmChainPos(gZmT[gZmIdx[i]].m) == c) have = true;
+      if(!have) gZmStructure += (gZmStructure == "" ? "" : "  |  ") + ZmChainName[c] + " loading";
+     }
+   // B. DIRECTION
+   int up[ZM_NTF]; int nu = 0;
+   if(gZmB >= 0 && gZmBias != 0) for(int i = gZmB; i < gZmN && gZmT[gZmIdx[i]].st.trend == gZmBias; i++) up[nu++] = i;
+   string word = gZmBias > 0 ? "LONG" : (gZmBias < 0 ? "SHORT" : "NONE");
+   if(gZmS >= 0) { ZmTfR *s = GetPointer(gZmT[gZmIdx[gZmS]]); gZmBiasTxt = "NONE (" + s.name + " sideways " + DoubleToString(s.st.lo, dg) + "-" + DoubleToString(s.st.hi, dg) + ")"; }
+   else if(gZmB >= 0)
+     {
+      int one[1]; one[0] = gZmB;
+      gZmBiasTxt = word + " (" + (nu > 0 ? ZmNames(up, nu) : ZmNames(one, 1)) + " " + (gZmBias > 0 ? "up" : "down") + ")";
+     }
+   else gZmBiasTxt = "NONE (no trend)";
+   gZmNow = ""; gZmTarget = "-"; gZmThen = "-"; gZmFlip = "-";
+   string buyW = gZmBias > 0 ? "BUY" : "SELL";
+   if(gZmS >= 0)
+     {
+      ZmTfR *s = GetPointer(gZmT[gZmIdx[gZmS]]);
+      int ltf[ZM_NTF]; int nl = 0;
+      for(int i = gZmS + 1; i < gZmN; i++) if(!(xau && gZmT[gZmIdx[i]].name == "M15")) ltf[nl++] = i;
+      gZmNow = "WAIT - zone to zone on " + (nl > 0 ? ZmNames(ltf, nl) : s.name) + " only";
+      int below = -1, above = -1;
+      for(int k = 0; k < ArraySize(s.zones); k++)
+        {
+         if(s.zones[k].dir > 0 && !s.zones[k].removed && ZmHi(s.zones[k]) < s.st.lo && (below < 0 || ZmHi(s.zones[k]) > ZmHi(s.zones[below]))) below = k;
+         if(s.zones[k].dir < 0 && !s.zones[k].removed && ZmLo(s.zones[k]) > s.st.hi && (above < 0 || ZmLo(s.zones[k]) < ZmLo(s.zones[above]))) above = k;
+        }
+      gZmThen = s.name + " close < " + DoubleToString(s.st.lo, dg) + " -> SELL" + (below >= 0 ? " to " + DoubleToString(ZmHi(s.zones[below]), dg) + " (WOW)" : "")
+              + "; " + s.name + " close > " + DoubleToString(s.st.hi, dg) + " -> BUY" + (above >= 0 ? " to " + DoubleToString(ZmLo(s.zones[above]), dg) + " (WOW)" : "");
+      gZmFlip = "a " + s.name + " close outside " + DoubleToString(s.st.lo, dg) + "-" + DoubleToString(s.st.hi, dg);
+     }
+   else if(gZmC >= 0 && gZmHasTarget)
+     {
+      ZmZone z = gZmT[gZmTgtTf].zones[gZmTgtZone];
+      int cd = gZmT[gZmIdx[gZmC]].st.trend;
+      double edge = cd < 0 ? ZmHi(z) : ZmLo(z);
+      int corr[ZM_NTF]; int ncr = 0; for(int i = gZmC; i < gZmN; i++) if(gZmAllowed[i] == cd) corr[ncr++] = i;
+      int conf[ZM_NTF]; int ncf = 0; for(int i = gZmC + 2; i < MathMin(gZmN, gZmC + 4); i++) conf[ncf++] = i;
+      if(ncf == 0) for(int i = gZmC + 1; i < gZmN; i++) conf[ncf++] = i;
+      string zt = DoubleToString(ZmLo(z), dg) + "-" + DoubleToString(ZmHi(z), dg);
+      string cdW = cd > 0 ? "BUY" : "SELL";
+      if(inTarget) gZmNow = "WAIT at " + zt + ": " + buyW + " on " + ZmNames(conf, ncf) + " confirmation (no " + (gZmBias > 0 ? "buy" : "sell") + " limits)";
+      else if(ncr > 0) gZmNow = cdW + " correction trades only on " + ZmNames(corr, ncr) + " (" + (cd < 0 ? "sell limits at supply, no buy limits" : "buy limits at demand, no sell limits") + "), TP before " + DoubleToString(edge, dg);
+      else gZmNow = "WAIT - no " + gZmT[gZmIdx[gZmC]].name + " / lower TF in a " + (cd < 0 ? "sell" : "buy") + " impulse yet (then " + cdW + " correction trades, TP before " + DoubleToString(edge, dg) + ")";   // 2.20: none qualifies (was "only on -")
+      gZmTarget = zt + " (" + gZmT[gZmTgtTf].name + " " + ZmPattern(z.pattern) + (z.range ? " base" : "")
+                + (gZmTgtLine >= 0 ? " at the " + gZmT[gZmTgtLineTf].name + " " + (gZmT[gZmTgtLineTf].lines[gZmTgtLine].dir > 0 ? "up" : "down") + " line " + DoubleToString(gZmTgtValue, dg)
+                                   : " at the " + gZmT[gZmIdx[gZmC]].name + " structure") + ")";
+      gZmThen = buyW + " at " + zt + " on " + (ncf > 0 ? ZmNames(conf, ncf) : gZmT[gZmIdx[gZmC]].name) + " confirmation";
+     }
+   else if(gZmB >= 0)
+     {
+      int imp[ZM_NTF]; int ni = 0; for(int i = 0; i < gZmN; i++) if(gZmAllowed[i] == gZmBias) imp[ni++] = i;
+      gZmNow = ni > 0 ? buyW + " impulse on " + ZmNames(imp, ni) : "WAIT - no TF in a " + (gZmBias > 0 ? "buy" : "sell") + " impulse";
+      gZmThen = buyW + " on " + gZmT[gZmIdx[gZmB]].name + " pullbacks to fresh " + (gZmBias > 0 ? "demand" : "supply");
+     }
+   else gZmNow = "WAIT - no trend";
+   if(gZmS < 0 && gZmB >= 0)
+     {
+      int f = nu > 0 ? up[nu - 1] : gZmB;
+      gZmFlip = gZmT[gZmIdx[f]].name + " close " + (gZmBias > 0 ? "<" : ">") + " " + DoubleToString(gZmT[gZmIdx[f]].st.sl, dg);
+     }
+   gZmDirection = "DIRECTION: " + gZmBiasTxt + " | NOW: " + gZmNow + " | TARGET: " + gZmTarget + " | THEN: " + gZmThen + " | FLIP: " + gZmFlip;
+  }
+int ZmDigits(double price) { return price >= 500 ? 2 : (price >= 20 ? 3 : 5); }
+// one full reading: load every TF of the chain (3M .. H1, + M15 on charts below H1), read each, top-down. false = a TF is
+// still loading (the caller retries; the STRUCTURE line says "<TF> loading", never drops it)
+bool ZmModelRun(string sym, int chartMin, double price, int digits)
+  {
+   gZmOk = false; gZmMissing = false; gZmN = 0;
+   int chartPos = ZmChartPos(chartMin), last = chartPos >= 6 ? 6 : 5;
+   for(int c = 0; c <= last; c++)
+     {
+      ZmTfR *t = GetPointer(gZmT[c]);
+      t.name = ZmChainName[c]; t.m = ZmChainMin[c]; t.ok = false;
+      if(!ZmLoad(sym, t.m, price, t.S)) { gZmMissing = true; continue; }
+      t.digits = digits; t.Read(t.S.price);
+      gZmIdx[gZmN++] = c;
+     }
+   if(gZmN == 0) return false;
+   ZmTopDown(sym, chartPos, price > 0 ? price : gZmT[gZmIdx[gZmN - 1]].S.price, digits);
+   gZmOk = true;
+   return !gZmMissing;
+  }
+// ==== RFX_MODEL END ====
+
+// ==== RFX_MODEL_HOOKS (zone drawing reads the model: owner 2026-10-30, a zone is drawn only with a reason) ====
+bool gZmZoneFilter = false;           // the host sets it (ZoneVision InpZmZoneFilter) after a model run
+int  gZmChartIdx = -1;                // gZmT index of the chart TF (-1: not in the chain)
+int ZmChartZone(ENUM_TIMEFRAMES tf, int dir, int legBar)
+  {
+   if(!gZmOk || gZmChartIdx < 0 || RxTfMin(tf) != gZmT[gZmChartIdx].m) return -1;
+   for(int k = 0; k < ArraySize(gZmT[gZmChartIdx].zones); k++)
+      if(!gZmT[gZmChartIdx].zones[k].range && gZmT[gZmChartIdx].zones[k].dir == dir && MathAbs(gZmT[gZmChartIdx].zones[k].legBar - legBar) <= 1) return k;
+   return -1;
+  }
+bool   ZmZoneHidden(ENUM_TIMEFRAMES tf, int dir, int legBar) { if(!gZmZoneFilter) return false; int k = ZmChartZone(tf, dir, legBar); return k >= 0 && gZmT[gZmChartIdx].zones[k].reasons == 0; }
+string ZmZoneTag(ENUM_TIMEFRAMES tf, int dir, int legBar) { int k = ZmChartZone(tf, dir, legBar); return k < 0 ? "" : ZmReasonTag(gZmT[gZmChartIdx].zones[k]); }
+// 2.21 display (owner: short zone tags): "Arrival x7" for an arrival zone, else "BOS" / "CHoCH" / "BOS CHoCH x3"; the reasons, not the pattern or touches
+string ZmShortTag(ZmZone &z)
+  {
+   string x = z.nRemoved > 0 ? "x" + IntegerToString(z.nRemoved) : "";
+   if(z.arrival) return "Arrival" + (x == "" ? "" : " " + x);
+   string t = "";
+   if((z.reasons & 1) != 0) t += "BOS";
+   if((z.reasons & 2) != 0) t += (t == "" ? "" : " ") + "CHoCH";
+   if(x != "") t += (t == "" ? "" : " ") + x;
+   return t;
+  }
+string ZmZoneShort(ENUM_TIMEFRAMES tf, int dir, int legBar) { int k = ZmChartZone(tf, dir, legBar); return k < 0 ? "" : ZmShortTag(gZmT[gZmChartIdx].zones[k]); }
+// 2.19 / 2.20 (owner display rules): zone boxes never overlap. The price ranges of the boxes drawn this redraw: the REALIGN
+// box, the zone engine's boxes (DrawZones), then the model's reversal zones (ZmDrawChart, which runs on more ticks: it keeps
+// only the first gZmBoxBase entries before adding its own)
+double gZmBoxLo[], gZmBoxHi[];
+int    gZmBoxBase = 0;
+void   ZmBoxReset() { ArrayResize(gZmBoxLo, 0); ArrayResize(gZmBoxHi, 0); gZmBoxBase = 0; }
+void   ZmBoxSetBase() { gZmBoxBase = ArraySize(gZmBoxLo); }
+void   ZmBoxKeepBase() { int n = MathMin(gZmBoxBase, ArraySize(gZmBoxLo)); ArrayResize(gZmBoxLo, n); ArrayResize(gZmBoxHi, n); }
+bool   ZmBoxOn() { return gZmZoneFilter; }
+bool   ZmBoxFree(double a, double b)
+  {
+   double lo = MathMin(a, b), hi = MathMax(a, b);
+   for(int i = 0; i < ArraySize(gZmBoxLo); i++) if(MathMin(hi, gZmBoxHi[i]) > MathMax(lo, gZmBoxLo[i])) return false;
+   return true;
+  }
+void   ZmBoxAdd(double a, double b)
+  {
+   int m = ArraySize(gZmBoxLo); ArrayResize(gZmBoxLo, m + 1); ArrayResize(gZmBoxHi, m + 1);
+   gZmBoxLo[m] = MathMin(a, b); gZmBoxHi[m] = MathMax(a, b);
+  }

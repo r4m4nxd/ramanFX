@@ -1,6 +1,6 @@
 //+------------------------------------------------------------------+
-//| RamanFX_ZoneVision.mq5 v2.10 (MT5; v1 part = port of the .mq4 1.99)|
-//| v2.16: InpOwnerRules (default true) = the owner's own rules, as   |
+//| RamanFX_ZoneVision.mq5 v2.22 (MT5; v1 part = port of the .mq4 1.99)|
+//| v2.22: InpOwnerRules (default true) = the owner's own rules, as   |
 //|  BotView draws them: zones = the whole pause before the move,    |
 //|  broken by a wick; trend lines = two real pivots read off the    |
 //|  closes, kept until a candle closes beyond (broken = faint).     |
@@ -48,15 +48,44 @@
 //| v2.14: trend lines = the owner's structure method (the top is    |
 //| not a pivot; first lower high -> tangent over the later lower    |
 //| highs; kept until a CLOSE beyond; broken = faint up to the break)|
+//| v2.16: ONE structure model (RFX_MODEL = zvModel.ts = SPEC.md):   |
+//| STRUCTURE, DIRECTION, Bias, zone notes, HTF lines, the REALIGN   |
+//| target, zone reasons and break alerts all read it; 3M .. chart   |
+//| TF always (no 4-TF cap, loading TFs retried); the 2.14 HTF lines,|
+//| TL bias, TL alerts and arrival overlay are off by default.       |
+//| v2.17: lines are built forward in time (a confirmed pivot 2 fixes|
+//| the line, its first close beyond breaks it; the next line chains |
+//| from pivot 2 while the older one is live; 3rd-touch lines),      |
+//| momentum along the impulse leg (one per leg, live + last broken),|
+//| reversal zones at the real pivots, DIRECTION rows wrapped.       |
+//| v2.18: W1 / MN line anchors at the candle that breaks the swing  |
+//| (and the first higher low), a momentum line per one-way run that |
+//| starts with a >= 1 ATR candle, zones = the base after a leg-in   |
+//| pivot candle (input InpZm218, off = the 2.17 reading).           |
+//| v2.20 (owner 2026-11-01 / 11-02): a wick poke of a trend line is |
+//| provisional - a new extreme redraws the line from pivot 1, else  |
+//| the first close beyond is the break once a full-bodied candle    |
+//| confirms it (its leg-out zone = arrival); anchors anywhere in the|
+//| valley / peak area that cut no candle; W1/MN one-bar dips inside |
+//| a run and the swing-breaking candle as anchors (inferred, owner  |
+//| to confirm). Drawn: one current line per direction (no broken or |
+//| superseded lines), no stale lines, no overlapping zone boxes     |
+//| (input InpZm220, off = the 2.18 reading).                        |
+//| v2.21 (display only, owner 2026-11-02): Panels + Dots buttons,   |
+//| compact 270 px info panels, every box / line width 1, pivot dots |
+//| off by default, short zone tags that never stack, Labels: OFF    |
+//| hides all text (also the arrival / model / bot-order texts).     |
 //+------------------------------------------------------------------+
 #property copyright "RamanFX"
-#property version   "2.16"
+#property version   "2.22"
 #property indicator_chart_window
 #property indicator_buffers 0
 #property indicator_plots   0
 
 input group "== LABELS: show / hide each kind of text on the chart =="
 input bool   InpLabelButton   = true;   // Labels ON/OFF button (bottom-left): one click hides / shows ALL text below
+input bool   InpPanelButton   = true;   // 2.21 Panels ON/OFF button (next to Labels): one click hides / shows the two info panels (top-right)
+input bool   InpDotsButton    = true;   // 2.21 Dots ON/OFF button (next to Panels): the dots on the real peaks / valleys
 input bool   InpLblZonePrices = true;   // Zone prices: (1.23456) at each box's proximal / distal line
 input bool   InpShowNames     = true;   // Zone names inside the box (e.g. Rally Base Rally Demand (CP) | STRONG)
 input bool   InpLensTag       = true;   // Zone tags at the proximal: verdict, K+/K-, Seiden, Raja type, Baker, consensus
@@ -67,22 +96,34 @@ input bool   InpLblWow        = true;   // WOW ladder text (targets)
 input bool   InpLblRaja       = true;   // Raja extras text: nested curve, realignment areas, wick 50%
 input bool   InpLblHalfway    = true;   // "halfway alert" text
 input group "== ARRIVAL zones + trend lines (owner rules, Oct 2026; = the Telegram bot) =="
-input bool   InpRealLines     = true;   // v2.15 owner's teaching: trend lines between REAL pivots (ends of real corrections) + red dashed momentum lines; replaces this TF's structure-method lines
-input bool   InpRealPivots    = true;   // v2.15: small dots on the REAL peaks (RBD) / valleys (DBR)
-input bool   InpRealPhase     = true;   // v2.15: bottom-left STRUCTURE line: impulse / correction per TF (top-down) + where correction trades end
-input double InpRealRC        = 0.38;   // v2.15: a correction is REAL when it retraces this much of the impulse (owner ~0.5; his marks fit 0.38)
-input bool   InpOwnerRules    = true;   // v2.16 MY RULES (= BotView): zones = the whole pause before the move, broken by a wick; trend lines = two real pivots read off the closes, kept until a candle closes beyond (broken = faint). false = the older zones / lines
+input bool   InpRealLines     = true;   // 2.16 model: this TF's trend lines (real pivots), momentum line, higher-TF lines + the target line
+input bool   InpRealPivots    = false;  // 2.16 model: small dots on the REAL peaks / valleys (ends of real corrections); 2.21: off at start, the Dots button turns them on
+input bool   InpRealPhase     = true;   // 2.16 model: bottom-left STRUCTURE line, 3M down to this TF (impulse / correction vs the parent TF)
+input double InpRealRC        = 0.45;   // 2.16 model (SPEC rc): a correction is REAL when it retraces this much of the leg (or trades back to its origin base)
+input bool   InpZmOn          = true;   // 2.16: the ONE structure model drives STRUCTURE, DIRECTION, Bias, zone notes, HTF lines, REALIGN (off = 2.14 engines)
+input int    InpZmQ1          = 0;      // 2.16 Q1, where Line 1 starts: 0 = spec (clean line from the extreme), 1 = retrace (extreme only after a >= 50% first correction), 2 = major (one line from the absolute extreme)
+input int    InpZmQ2          = 0;      // 2.16 Q2, anchor 1 of Line 1: 0 = (a) the extreme, 1 = (b) the first counter-pivot, 2 = (c) the second
+input double InpZmP1Retrace   = 0.50;   // 2.16 Q1 retrace: the first correction must retrace this share of the first leg for the extreme to anchor Line 1
+input int    InpZmLineMode    = 1;      // 2.17 lines: 1 = forward time (owner: fixed at pivot 2, chain while live), 0 = the 2.16 machine (Q1 / Q2 apply only here)
+input bool   InpZm218         = true;   // 2.18 rules: W1/MN line anchors at the swing-breaking candle + first higher low, momentum per run, base zones (off = 2.17)
+input bool   InpZm220         = true;   // 2.19 + 2.20 rules (owner): wick poke provisional, redraw from pivot 1 on a new extreme, break = first close once a full-bodied candle confirms; valley-area anchors (off = the 2.18 close break)
+input bool   InpZmHtfLines    = true;   // 2.16: draw the higher-TF live lines on this chart (gold dotted; the realignment target line purple dashed)
+input bool   InpZmRealign     = true;   // 2.16: draw the realignment target (purple box) on every TF
+input bool   InpZmZoneFilter  = true;   // 2.16 (owner): draw a zone only when its leg-out gave a reason (BOS / CHoCH / removed an opposite zone)
+input bool   InpZmAlertBreak  = true;   // 2.16: alert when a trend line of this chart breaks on the last closed candle
+input bool   InpZmDebug       = false;  // 2.16 debug: every model line of this TF (history) as thin grey dots
+input bool   InpOwnerRules    = true;   // 2.22 MY RULES (= BotView): zones = the whole pause before the move, broken by a wick; trend lines = two real pivots read off the closes, kept until a candle closes beyond (broken = faint). They replace the model's lines and zone filter on the chart. false = 2.21
 input bool   InpTLTwoPivot    = true;   // Trend lines: the owner structure method (first lower high after the top -> tangent, kept until a close beyond; broken = faint) (false = v2.12 lines)
-input bool   InpArrShow       = true;   // ARRIVAL zone: bold box + tag (its leg-out closed beyond the trend line and removed opposite zones; 2+ = STRONG)
-input bool   InpArrShowRemoved= true;   // Zones the arrival removed: dotted box with an X
-input bool   InpArrShowWeak   = true;   // Same-TF opposite zones made WEAK by the arrival: dashed, "weak - no limit"
-input bool   InpArrShowRealign= true;   // Realignment area: the weak zone nearest the higher-TF trend line (gold)
-input bool   InpArrShowPlan   = true;   // Plan lines: entry, SL (stop rule), TP (capped at the HTF line / extended to the HTF zone), ceiling
-input bool   InpArrShowConfirm= true;   // Lower-TF confirmation (H4 -> M15, D1 -> H1, W1 -> H4, MN -> D1): its zone, entry, SL, target
-input bool   InpArrShowMomentum = true; // Kevin's momentum line: thin red dashed, only when there is no trend line that way (never a trend line)
-input bool   InpArrAlertNew   = true;   // Alert: a new arrival zone on this chart's timeframe
+input bool   InpArrShow       = false;   // ARRIVAL zone: bold box + tag (its leg-out closed beyond the trend line and removed opposite zones; 2+ = STRONG)
+input bool   InpArrShowRemoved= false;   // Zones the arrival removed: dotted box with an X
+input bool   InpArrShowWeak   = false;   // Same-TF opposite zones made WEAK by the arrival: dashed, "weak - no limit"
+input bool   InpArrShowRealign= false;   // Realignment area: the weak zone nearest the higher-TF trend line (gold)
+input bool   InpArrShowPlan   = false;   // Plan lines: entry, SL (stop rule), TP (capped at the HTF line / extended to the HTF zone), ceiling
+input bool   InpArrShowConfirm= false;   // Lower-TF confirmation (H4 -> M15, D1 -> H1, W1 -> H4, MN -> D1): its zone, entry, SL, target
+input bool   InpArrShowMomentum = false; // Kevin's momentum line: thin red dashed, only when there is no trend line that way (never a trend line)
+input bool   InpArrAlertNew   = false;   // Alert: a new arrival zone on this chart's timeframe
 input bool   InpArrAlertRealign = false; // Alert: price entered the realignment area
-input bool   InpArrAlertConfirm = true;  // Alert: lower-TF confirmation (an arrival inside the realignment area)
+input bool   InpArrAlertConfirm = false;  // Alert: lower-TF confirmation (an arrival inside the realignment area)
 input bool   InpArrPush       = false;  // Also push the arrival alerts to the phone (MetaQuotes ID)
 input int    InpArrMarket     = 0;      // Arrival zone settings: 0 = FX (Raja, 7+ candle base = no zone, the bot's FX scan), 1 = stocks (Raja)
 input double InpArrSpreadPips = 0;      // Stop-rule spread floor in pips (0 = the live spread); buffer = max(0.1 x ATR14, spread)
@@ -113,9 +154,9 @@ input bool   InpShowBrokenTL  = false;  // Also draw broken trendlines
 input int    InpTrendSwing    = 3;      // Swing strength for liquidity-trap levels (bars each side)
 input int    InpTLHistory     = 3;      // Trendlines drawn each way: the newest N (broken ones end where they broke)
 input bool   InpShowChannel   = false;  // Draw the channel 50% helper line (the overextension check works either way)
-input bool   InpShowHTFLines  = true;   // Also draw the higher-timeframe trendlines on this chart (precision on the entry TF)
+input bool   InpShowHTFLines  = false;   // Also draw the higher-timeframe trendlines on this chart (precision on the entry TF)
 input int    InpHTFLevels     = 4;      // Higher timeframes whose trendlines are drawn here (M15 chart: H1, H4, D1, W1); top-down like your analysis
-input bool   InpTLBias        = true;   // Bias from the newest HTF trendline break (a broken daily downtrend line = bullish for H4 / H1)
+input bool   InpTLBias        = false;   // Bias from the newest HTF trendline break (a broken daily downtrend line = bullish for H4 / H1)
 input color  InpHtfTL         = C'200,150,40';   // higher-timeframe lines still respected (thin dotted)
 input color  InpHtfTLBroken   = C'228,205,150';  // higher-timeframe lines already broken (lighter, end where they broke)
 input bool   InpRefineHTF     = true;   // Re-anchor HTF lines on this chart's candles (exact top-most / bottom-most touch, no cut candles)
@@ -145,7 +186,7 @@ input bool   InpCompactPanel  = true;   // Panel as a compact box (click its hea
 input bool   InpPanelRight    = true;   // Panel + Direction box in the top-RIGHT corner (false = top-left, as v1)
 input bool   InpPanelSeeThru  = true;   // Panel boxes drawn behind the candles, so candles stay visible through them
 input bool   InpAlertStrong   = true;   // Alert when price reaches a fresh STRONG zone (once per zone)
-input bool   InpAlertTL       = true;   // Alert when a drawn trendline (this chart or HTF) breaks on the last closed candle
+input bool   InpAlertTL       = false;   // Alert when a drawn trendline (this chart or HTF) breaks on the last closed candle
 input bool   InpPush          = false;  // Also send alerts as push notifications (set up MetaQuotes ID in Tools > Options > Notifications)
 input bool   InpRedrawOnHTF   = true;   // Also redraw when a higher-timeframe candle opens (not only this chart's)
 input bool   InpExtraTF       = true;   // Support MT5-only timeframes (M2..M20, H2, H3, H6, H8, H12) via the nearest standard TF
@@ -274,6 +315,7 @@ input int      InpExportN     = 8;      // Zones exported at most (never more th
 
 #define PFX "RFXV_"
 #define RXA_PFX "RFXV2_A"                // arrival objects (RFX_ARRIVAL_CHART); the Labels button hides their text too
+#define RFX_LBL_HOOK                    // 2.21: RxaText / the arrival summary call LblHook (this MT5 host only)
 #define RFX_RJC                         // Raja v2.1 C: this host has the InpSl* / InpRj* inputs (RFX_ZoneCore.mqh uses them)
 #define RJC_CONF_WIN 10                 // Raja v2.1 C: LTF trendline cross + opposite removal within this many bars
 #define MAXTF 12
@@ -351,6 +393,9 @@ string sR[]; color sC[];
 
 // compact panel
 bool   gPanelOpen = true;
+bool   gLblOff = false;      // Labels button state (OFF hides all text), remembered per chart
+bool   gPnlOff = false;      // 2.21 Panels button state (OFF hides both info panels), remembered per chart
+bool   gDotsOn = false;      // 2.21 Dots button state (ON draws the real peak / valley dots), remembered per chart; starts as InpRealPivots
 string gPanL = "", gPanPlan = "";
 int    gPanX = 0, gPanY = 0, gPanW = 0, gPanH = 0, gChartW = 0;
 // panel x: top-right (InpPanelRight) or v1 top-left
@@ -501,9 +546,11 @@ void RxaBox(string nm, datetime t1, double p1, datetime t2, double p2, color c, 
   {
    ObjectCreate(0, nm, OBJ_RECTANGLE, 0, t1, p1, t2, p2);
    ObjectSetInteger(0, nm, OBJPROP_COLOR, c); ObjectSetInteger(0, nm, OBJPROP_STYLE, style); ObjectSetInteger(0, nm, OBJPROP_WIDTH, width);
-   ObjectSetInteger(0, nm, OBJPROP_BACK, fill);                    // MT4: a background rectangle is filled, a foreground one an outline
 #ifdef __MQL5__
+   ObjectSetInteger(0, nm, OBJPROP_BACK, true);                    // 2.21: behind the candles, thin outline unless filled
    ObjectSetInteger(0, nm, OBJPROP_FILL, fill);
+#else
+   ObjectSetInteger(0, nm, OBJPROP_BACK, fill);                    // MT4: a background rectangle is filled, a foreground one an outline
 #endif
    ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
    ObjectSetString(0, nm, OBJPROP_TOOLTIP, tip);
@@ -515,6 +562,9 @@ void RxaText(string nm, datetime t, double p, string txt, color c, int size, int
    ObjectSetInteger(0, nm, OBJPROP_FONTSIZE, size); ObjectSetInteger(0, nm, OBJPROP_COLOR, c); ObjectSetInteger(0, nm, OBJPROP_ANCHOR, anchor);
    ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
    ObjectSetString(0, nm, OBJPROP_TOOLTIP, tip);
+#ifdef RFX_LBL_HOOK
+   LblHook(nm);                                                    // 2.21: Labels OFF hides this text at creation (MT5 host only)
+#endif
   }
 void RxaLine(string nm, datetime t1, double p1, datetime t2, double p2, color c, int style, int width, string tip)
   {
@@ -582,9 +632,9 @@ void RxaDraw()
       string kind = A.zone.dir > 0 ? "demand" : "supply";
       string tip = StringFormat("%s ARRIVAL %s: the leg-out closed %s the %s %s trend line and removed %d opposite zone(s)%s", tfn, kind, A.zone.dir > 0 ? "above" : "below", tfn,
                                 A.zone.dir > 0 ? "down" : "up", A.nRem, A.strong ? " = STRONG" : "");
-      RxaBox(RXA_PFX + "az", A.zone.baseStart, A.zone.prox, right, A.zone.dist, c, STYLE_SOLID, 3, false, tip);
-      RxaText(RXA_PFX + "azt", A.zone.baseStart, A.zone.prox, "ARRIVAL " + kind + (A.strong ? StringFormat(" STRONG (%d removed)", A.nRem) : " (1 removed)"), c, 9,
-              A.zone.dir > 0 ? ANCHOR_LEFT_LOWER : ANCHOR_LEFT_UPPER, true, tip);
+      RxaBox(RXA_PFX + "az", A.zone.baseStart, A.zone.prox, right, A.zone.dist, c, STYLE_SOLID, 1, false, tip);
+      RxaText(RXA_PFX + "azt", A.zone.baseStart, A.zone.prox, "Arrival " + (A.strong ? "STRONG " : "") + "x" + IntegerToString(A.nRem), c, 7,
+              A.zone.dir > 0 ? ANCHOR_LEFT_LOWER : ANCHOR_LEFT_UPPER, false, tip);
       RxaLine(RXA_PFX + "al", A.line.ta, A.line.pa, gRxa.S.T[A.crossBar], A.crossPx, InpMuted, STYLE_DOT, 1, tfn + " trend line the arrival's leg-out closed beyond");
       sum += (A.strong ? "STRONG " : "") + RxaZTxt(A.zone);
       if(InpArrShowRemoved)
@@ -593,7 +643,7 @@ void RxaDraw()
             RxZone y = gRxa.zones[A.rem[q]];
             string nm = RXA_PFX + "rx" + IntegerToString(q), yt = "Removed by the arrival's leg-out: " + RxaZTxt(y);
             RxaBox(nm, y.baseStart, y.prox, gRxa.S.T[y.removedBar], y.dist, InpMuted, STYLE_DOT, 1, false, yt);
-            RxaText(nm + "x", gRxa.S.T[y.removedBar], (y.prox + y.dist) / 2, "X", y.dir > 0 ? InpDemandLine : InpSupplyLine, 12, ANCHOR_CENTER, true, yt);
+            RxaText(nm + "x", gRxa.S.T[y.removedBar], (y.prox + y.dist) / 2, "X", y.dir > 0 ? InpDemandLine : InpSupplyLine, 9, ANCHOR_CENTER, false, yt);
            }
      }
    if(gRxa.hasPlan)
@@ -614,10 +664,9 @@ void RxaDraw()
         {
          RxZone z = gRxa.zones[P.realign];
          string rt = StringFormat("REALIGNMENT area: the weak %s zone nearest the %s trend line (now %s). Trade it only after a %s arrival inside it.", tfn, htn, RxaPx(P.lineNow), ltn);
-         RxaBox(RXA_PFX + "rl", z.baseStart, z.prox, right, z.dist, C'255,226,140', STYLE_SOLID, 1, true, rt);
-         RxaBox(RXA_PFX + "rlb", z.baseStart, z.prox, right, z.dist, clrGoldenrod, STYLE_SOLID, 2, false, rt);
-         RxaText(RXA_PFX + "rlt", z.baseStart, z.prox, "REALIGN area (" + htn + " line " + RxaPx(P.lineNow) + ")" + (gRxa.pending ? " - waiting for a " + ltn + " arrival" : ""), clrDarkGoldenrod, 8,
-                 z.dir > 0 ? ANCHOR_LEFT_LOWER : ANCHOR_LEFT_UPPER, true, rt);
+         RxaBox(RXA_PFX + "rl", z.baseStart, z.prox, right, z.dist, C'150,120,200', STYLE_SOLID, 1, false, rt);   // 2.21: a thin lavender outline, no fill
+         RxaText(RXA_PFX + "rlt", z.baseStart, z.prox, "REALIGN " + htn + (gRxa.pending ? " (wait " + ltn + ")" : ""), C'150,120,200', 7,
+                 z.dir > 0 ? ANCHOR_LEFT_LOWER : ANCHOR_LEFT_UPPER, false, rt);
          sum += " | realign " + RxaPx(z.prox) + (gRxa.pending ? " (waiting " + ltn + ")" : "");
         }
       if(InpArrShowPlan)
@@ -640,9 +689,9 @@ void RxaDraw()
       RxConfirm K = gRxa.conf;
       color cc = K.zone.dir > 0 ? InpDemandLine : InpSupplyLine;
       string ct = StringFormat("%s CONFIRMATION: a %s arrival %s inside the realignment area - the %s", ltn, ltn, RxaZTxt(K.zone), K.zone.dir > 0 ? "buy" : "sell");
-      RxaBox(RXA_PFX + "cz", K.zone.baseStart, K.zone.prox, right, K.zone.dist, cc, STYLE_SOLID, 2, false, ct);
-      RxaText(RXA_PFX + "czt", K.zone.baseStart, K.zone.dist, ltn + " CONFIRMATION " + (K.zone.dir > 0 ? "BUY" : "SELL") + (K.inArea ? " (price in the area)" : ""), cc, 8,
-              K.zone.dir > 0 ? ANCHOR_LEFT_UPPER : ANCHOR_LEFT_LOWER, true, ct);
+      RxaBox(RXA_PFX + "cz", K.zone.baseStart, K.zone.prox, right, K.zone.dist, cc, STYLE_SOLID, 1, false, ct);
+      RxaText(RXA_PFX + "czt", K.zone.baseStart, K.zone.dist, ltn + " confirm " + (K.zone.dir > 0 ? "BUY" : "SELL") + (K.inArea ? " (in area)" : ""), cc, 7,
+              K.zone.dir > 0 ? ANCHOR_LEFT_UPPER : ANCHOR_LEFT_LOWER, false, ct);
       datetime tc = K.zone.made;
       RxaHL(RXA_PFX + "ce", tc, right, K.entry, cc, STYLE_SOLID, ltn + " entry " + RxaPx(K.entry), ct);
       RxaHL(RXA_PFX + "cs", tc, right, K.stop, clrRed, STYLE_DASH, ltn + " SL " + RxaPx(K.stop) + (K.basis == 1 ? " (realign zone)" : " (valley)"), "Stop rule on the " + ltn + " (host = the realignment zone)");
@@ -655,6 +704,9 @@ void RxaDraw()
    ObjectSetInteger(0, sn, OBJPROP_XDISTANCE, 8); ObjectSetInteger(0, sn, OBJPROP_YDISTANCE, 58);
    ObjectSetString(0, sn, OBJPROP_TEXT, sum); ObjectSetString(0, sn, OBJPROP_FONT, "Arial"); ObjectSetInteger(0, sn, OBJPROP_FONTSIZE, 8);
    ObjectSetInteger(0, sn, OBJPROP_COLOR, InpMuted); ObjectSetInteger(0, sn, OBJPROP_SELECTABLE, false);
+#ifdef RFX_LBL_HOOK
+   LblHook(sn);
+#endif
   }
 // new arrival / LTF confirmation: once each (never for what is already on the chart when it loads)
 void RxaAlerts(double bid)
@@ -702,11 +754,16 @@ void RxaRealignTick()
   }
 // ==== RFX_ARRIVAL_CHART END ====
 
-// ==== RFX_STRUCT_CHART BEGIN ====
-// The owner's teaching on the chart (RFX_STRUCT in RFX_ZoneCore.mqh = zvReal.ts): this TF's trend lines from REAL
-// pivots (live: InpTrend solid; broken: InpMuted dotted, ending at the candle that closed beyond it), the newest
-// momentum line (red dashed), small dots on the real pivots, and the top-down phase line (bottom-left).
+// ==== RFX_MODEL_CHART BEGIN ====
+// ZoneVision 2.16: the ONE structure model (RFX_MODEL in RFX_ZoneCore.mqh = supabase/functions/telegram-bot/zvModel.ts =
+// docs/training/SPEC.md) on the chart. Drawn from it: this TF's live trend lines (InpTrend, solid; width 2 = the target
+// line) and the ones broken within 20 bars (InpMuted dotted, ending AT the candle that closed beyond); the newest live
+// momentum line (red dashed); the higher-TF live lines (gold dotted, evaluated by time) and the target line (purple
+// dashed); the realignment target box (purple); real pivots (dots); the STRUCTURE line (bottom-left). The DIRECTION box,
+// the Bias rows, the zone notes' HTF side, the zone filter / reason tags, the break alerts and the export read the same
+// model (ZmApply). Debug overlay (every line of the model, pivots of every TF) only with InpZmDebug.
 #define RQ_PFX "RFXV2_Q"
+color cZmPurple = C'128,64,192';
 void RqLine(string nm, datetime t1, double p1, datetime t2, double p2, color c, int style, int width, string tip)
   {
    ObjectCreate(0, nm, OBJ_TREND, 0, t1, p1, t2, p2);
@@ -722,92 +779,284 @@ void RqLabel(string nm, int y, string txt, color c)
    ObjectSetInteger(0, nm, OBJPROP_XDISTANCE, 8); ObjectSetInteger(0, nm, OBJPROP_YDISTANCE, y);
    ObjectSetString(0, nm, OBJPROP_TEXT, txt); ObjectSetString(0, nm, OBJPROP_FONT, "Arial"); ObjectSetInteger(0, nm, OBJPROP_FONTSIZE, 8);
    ObjectSetInteger(0, nm, OBJPROP_COLOR, c); ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
+   LblHook(nm);                                                      // 2.21: Labels OFF hides the STRUCTURE line too
   }
-void RqDrawLine(RxSer &S, ZrLine &t, string nm, string tfn)
+// a model line of TF t on this chart: anchors by their bar TIMES (an HTF line is drawn by time, its value at the chart's
+// last bar = the HTF line's value at the HTF bar holding it); broken lines end at the breaking candle
+double ZmValueAtTime(ZmTfR &t, ZmLine &l, datetime when)
   {
-   if(t.a < 1 || t.a >= S.n || t.b < 1 || t.b >= S.n) return;
-   bool mom = t.kind == 1, brk = t.brokenAt >= 1;
-   datetime t1 = S.T[t.a];
-   datetime t2 = brk ? S.T[t.brokenAt] : iTime(_Symbol, PERIOD_CURRENT, 0) + PeriodSeconds() * 3;
-   double p2 = brk ? zrAt(t, t.brokenAt) : zrAt(t, -3);
-   color c = mom ? clrRed : (brk ? InpMuted : InpTrend);
-   int style = mom ? STYLE_DASH : (brk ? STYLE_DOT : STYLE_SOLID);
-   string tip = tfn + (mom ? " MOMENTUM line (from the leg's extreme along the impulse; its break ends the impulse, not the trend)"
-                           : (t.dir > 0 ? " uptrend line: two REAL valleys (ends of real corrections)" : " downtrend line: two REAL peaks (ends of real corrections)"))
-              + (brk ? " | broken: a candle CLOSED " + (t.dir > 0 ? "below" : "above") + " it on " + TimeToString(S.T[t.brokenAt], TIME_DATE | TIME_MINUTES) : " | respected so far");
-   RqLine(nm, t1, t.pa, t2, p2, c, style, 1, tip);
-   if(mom && !brk) RxaText(nm + "t", t2, p2, " momentum", clrRed, 7, ANCHOR_LEFT, false, tip);
+   int sh = iBarShift(_Symbol, RxTfEnum(t.m == RX_Q ? 43200 : t.m), when, false);   // the TF bar holding `when` (3M: by months, approx.)
+   if(t.m == RX_Q) { double mo = (double)(t.S.T[1] > 0 ? (when - t.S.T[1]) : 0) / (86400.0 * 91.0); return ZmAt(l, 1 - mo); }
+   return ZmAt(l, (double)MathMax(sh, 0) - (sh == 0 ? (double)(when - iTime(_Symbol, RxTfEnum(t.m), 0)) / PeriodSeconds(RxTfEnum(t.m)) : 0));
   }
-void RqRun()
+void ZmDrawLine(ZmTfR &t, ZmLine &l, string nm, color c, int style, int width, string tip)
+  {
+   if(l.a < 1 || l.a >= t.S.n || l.b < 1 || l.b >= t.S.n) return;
+   bool brk = l.brokenAt >= 1;
+   datetime t1 = t.S.T[l.a];
+   datetime t2 = brk ? t.S.T[l.brokenAt] : iTime(_Symbol, PERIOD_CURRENT, 0) + PeriodSeconds() * 3;
+   double p2 = brk ? ZmAt(l, l.brokenAt) : ZmValueAtTime(t, l, t2);
+   RqLine(nm, t1, l.pa, t2, p2, c, style, width, tip);
+  }
+// SPEC 3 (2.19 = zvModel.ts zmStale): a live line price left for >= 30 bars, >= 3 ATR away all that time, is stale for good
+// (price coming back near it years later does not revive it)
+bool ZmStale(ZmTfR &t, ZmLine &l)
+  {
+   if(l.brokenAt >= 0) return false;
+   int away = 0;
+   for(int j = MathMin(l.b, t.S.n) - 1; j >= 1; j--)
+     {
+      double x = l.dir > 0 ? t.S.L[j] : t.S.H[j];
+      away = MathAbs(x - ZmAt(l, j)) >= 3 * t.A.At(j) ? away + 1 : 0;
+      if(away >= 30) return true;
+     }
+   return false;
+  }
+bool ZmIsTarget(int ti, int li) { return gZmHasTarget && ti == gZmTgtLineTf && li == gZmTgtLine; }
+string ZmWhyWord(int w)
+  {
+   if(w == 0 || w == 1) return w == 0 ? "Line 1 from the extreme" : "Line 1 (anchor shifted 1 bar: clean)";
+   if(w == 2 || w == 8) return "Line 1 from the first counter-pivot";
+   if(w == 3 || w == 9) return "chain from the broken line's pivot 2";
+   if(w == 4) return "rotated after a fake cross";
+   if(w == 10 || w == 11) return "next line from the live line's pivot 2";
+   if(w == 12 || w == 13) return "new swing structure inside the live line";
+   if(w == 14 || w == 15) return "from the live line's 3rd touch";
+   if(w == 16) return "momentum of a one-way run";
+   if(w == 17) return "redrawn from pivot 1 through the new pivot 2";
+   return "line";
+  }
+void ZmDrawChart()
   {
    ObjectsDeleteAll(0, RQ_PFX);
-   if(!(InpRealLines || InpRealPivots || InpRealPhase)) return;
-   int m = RxTfMin(PERIOD_CURRENT);
-   RxSer S;
-   if(!RxLoad(_Symbol, m, 0, S)) return;
-   ZrRes r; ZrPivot piv[]; ZrLine hist[];
-   zrLines(S, r, piv, hist);
-   string tfn = RxTfName(m);
-   if(InpRealLines && !InpOwnerRules)                                 // v2.16: with my rules on, the chart shows the line-chart lines instead
+   TagKeepBase();                                       // 2.21: this redraw's tags start after the zone engine's / lens tags
+   if(!gZmOk || gZmChartIdx < 0) { if(gZmOk) RqLabel(RQ_PFX + "ph", 92, "STRUCTURE " + gZmStructure, InpText); return; }
+   int ci = gZmChartIdx;
+   string tfn = gZmT[ci].name;
+   if(InpRealLines && !InpOwnerRules)                   // 2.22: with my rules on, the core draws the line-chart lines instead
      {
-      if(r.hasUp) RqDrawLine(S, r.up, RQ_PFX + "up", tfn);
-      if(r.hasDn) RqDrawLine(S, r.dn, RQ_PFX + "dn", tfn);
-      if(r.hasUpX && !(r.hasUp && r.up.a == r.upX.a)) RqDrawLine(S, r.upX, RQ_PFX + "upx", tfn);
-      if(r.hasDnX && !(r.hasDn && r.dn.a == r.dnX.a)) RqDrawLine(S, r.dnX, RQ_PFX + "dnx", tfn);
-      if(r.hasMom) RqDrawLine(S, r.mom, RQ_PFX + "mom", tfn);
-     }
-   if(InpRealPivots && !InpOwnerRules)
-     for(int i = 0; i < ArraySize(piv); i++)
-       {
-        if(piv[i].bar < 1 || piv[i].bar >= S.n) continue;
-        string nm = RQ_PFX + "p" + IntegerToString(i);
-        ObjectCreate(0, nm, OBJ_ARROW, 0, S.T[piv[i].bar], piv[i].p);
-        ObjectSetInteger(0, nm, OBJPROP_ARROWCODE, 159);
-        ObjectSetInteger(0, nm, OBJPROP_COLOR, piv[i].t > 0 ? InpSupplyLine : InpDemandLine);
-        ObjectSetInteger(0, nm, OBJPROP_ANCHOR, piv[i].t > 0 ? ANCHOR_BOTTOM : ANCHOR_TOP);
-        ObjectSetInteger(0, nm, OBJPROP_WIDTH, 1);
-        ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
-        ObjectSetString(0, nm, OBJPROP_TOOLTIP, tfn + (piv[i].t > 0 ? " REAL peak (RBD: the end of a real correction)" : " REAL valley (DBR: the end of a real correction)"));
-       }
-   if(InpRealPhase)
-     {
-      // top-down: the chart TF and up to 3 higher TFs (highest first); a TF in a correction -> the note for its LTF
-      int tfs[4]; int nt = 0, x = m;
-      while(nt < 4 && x > 0) { tfs[nt++] = x; x = RxHigherTf(x); }
-      string line = "", note = "";
-      for(int i = nt - 1; i >= 0; i--)
+      for(int dd = 0; dd < 2; dd++)
         {
-         RxSer H;
-         bool ok = i == 0 ? true : RxLoad(_Symbol, tfs[i], 0, H);
-         if(!ok) continue;
-         ZrRes hr; ZrPivot hp[]; ZrLine hh[]; ZrPhase ph;
-         if(i == 0) { hr = r; zrPhase(S, hr, piv, ph); }
-         else { zrLines(H, hr, hp, hh); zrPhase(H, hr, hp, ph); }
-         line += (line == "" ? "" : "  |  ") + zrPhaseText(RxTfName(tfs[i]), ph, _Digits);
-         if(ph.phase == 2 && i > 0 && note == "")
-            note = "correction trades only on " + RxTfName(tfs[i - 1]) + (ph.hasTarget ? " until " + DoubleToString(ph.target, _Digits) : "") + " (" + RxTfName(tfs[i]) + " trend " + zrDirWord(ph.trend) + ")";
+         // the main live line and the newest line nested inside it (owner: a new line while the older one is live; gold W1 Jan 24
+         // -> Feb 28 + Feb 28 -> May 9). 2.20 (owner: "we use and show only new pivot to pivot trendline"): no broken or
+         // superseded line is drawn (zvModel.ts zmDrawLines; 2.18 / 2.19 drew the line broken within 20 bars, dotted)
+         int d = dd == 0 ? 1 : -1, lv = -1, lvAny = -1, inr = -1;
+         for(int i = 0; i < ArraySize(gZmT[ci].lines); i++)
+           {
+            if(gZmT[ci].lines[i].dir != d || gZmT[ci].lines[i].kind == 1 || gZmT[ci].lines[i].brokenAt >= 0) continue;
+            if(!ZmIsTarget(gZmChartIdx, i) && ZmStale(gZmT[ci], gZmT[ci].lines[i])) continue;
+            if(lvAny < 0 || gZmT[ci].lines[i].born < gZmT[ci].lines[lvAny].born) lvAny = i;
+            if(!ZmInner(gZmT[ci].lines[i].why) && (lv < 0 || gZmT[ci].lines[i].born < gZmT[ci].lines[lv].born)) lv = i;
+           }
+         if(lv < 0) lv = lvAny;
+         if(lv >= 0)
+            for(int i = 0; i < ArraySize(gZmT[ci].lines); i++)
+              {
+               if(i == lv || gZmT[ci].lines[i].dir != d || gZmT[ci].lines[i].kind == 1 || gZmT[ci].lines[i].brokenAt >= 0 || !ZmInner(gZmT[ci].lines[i].why) || gZmT[ci].lines[i].born >= gZmT[ci].lines[lv].born) continue;
+               if(!ZmIsTarget(gZmChartIdx, i) && ZmStale(gZmT[ci], gZmT[ci].lines[i])) continue;
+               if(inr < 0 || gZmT[ci].lines[i].born < gZmT[ci].lines[inr].born) inr = i;
+              }
+         string up = d > 0 ? "up" : "down";
+         if(lv >= 0) ZmDrawLine(gZmT[ci], gZmT[ci].lines[lv], RQ_PFX + (d > 0 ? "up" : "dn"), InpTrend, STYLE_SOLID, 1,
+                                tfn + " " + up + " trend line (" + ZmWhyWord(gZmT[ci].lines[lv].why) + ") T" + IntegerToString(gZmT[ci].lines[lv].touches) + (gZmT[ci].lines[lv].touches >= 4 ? " - 4th touch: break likely" : "") + " | live");
+         if(inr >= 0) ZmDrawLine(gZmT[ci], gZmT[ci].lines[inr], RQ_PFX + (d > 0 ? "upn" : "dnn"), InpTrend, STYLE_SOLID, 1,
+                                tfn + " " + up + " trend line (" + ZmWhyWord(gZmT[ci].lines[inr].why) + ") T" + IntegerToString(gZmT[ci].lines[inr].touches) + " | live, drawn while the older line is live");
         }
-      RqLabel(RQ_PFX + "ph", 92, "STRUCTURE " + line, InpText);
-      if(note != "") RqLabel(RQ_PFX + "nt", 76, note, clrDarkGoldenrod);
+      // 2.17 momentum (owner): the live one(s) of the last two legs + the most recently broken one
+      int mb = -1, ncp = 0, from = INT_MAX;
+      for(int i = ArraySize(gZmT[ci].piv) - 1; i >= 0; i--) if(gZmT[ci].piv[i].conf >= 0) { ncp++; if(ncp == 2) { from = gZmT[ci].piv[i].bar; break; } }
+      string mtip = tfn + " MOMENTUM line (from the extreme of the impulse leg along its bars; its break ends the impulse, not the trend)";
+      for(int i = 0; i < ArraySize(gZmT[ci].lines); i++)
+        {
+         ZmLine l = gZmT[ci].lines[i];
+         if(l.kind != 1) continue;
+         if(l.brokenAt >= 0 && (mb < 0 || l.brokenAt < gZmT[ci].lines[mb].brokenAt || (l.brokenAt == gZmT[ci].lines[mb].brokenAt && l.a < gZmT[ci].lines[mb].a))) mb = i;
+         if(l.brokenAt < 0 && l.p2 <= from)
+           {
+            ZmDrawLine(gZmT[ci], l, RQ_PFX + "mom" + IntegerToString(i), clrRed, STYLE_DASH, 1, mtip);
+            datetime te = iTime(_Symbol, PERIOD_CURRENT, 0) + PeriodSeconds() * 3;
+            RxaText(RQ_PFX + "momt" + IntegerToString(i), te, ZmValueAtTime(gZmT[ci], l, te), " momentum", clrRed, 7, ANCHOR_LEFT, false, mtip);
+           }
+        }
+      if(mb >= 0) ZmDrawLine(gZmT[ci], gZmT[ci].lines[mb], RQ_PFX + "momx", clrRed, STYLE_DOT, 1, mtip + " | broken");
+      // the higher TFs' live lines on this chart (gold dotted; the target line purple dashed)
+      if(InpZmHtfLines)
+         for(int k = 0; k < gZmN; k++)
+           {
+            int ti = gZmIdx[k];
+            if(ti >= gZmChartIdx || ti == 0) continue;
+            for(int i = 0; i < ArraySize(gZmT[ti].lines); i++)
+              {
+               ZmLine l = gZmT[ti].lines[i];
+               if(l.kind == 1 || l.brokenAt >= 0) continue;
+               bool tg = ZmIsTarget(ti, i);
+               if(!tg && ZmStale(gZmT[ti], l)) continue;
+               if(!tg && ZmLiveLine(gZmT[ti], l.dir) != i) continue;
+               ZmDrawLine(gZmT[ti], l, RQ_PFX + "h" + IntegerToString(ti) + "_" + IntegerToString(i), tg ? cZmPurple : InpHtfTL, tg ? STYLE_DASH : STYLE_DOT, 1,
+                          gZmT[ti].name + " " + (l.dir > 0 ? "up" : "down") + " line" + (tg ? " = the realignment target line" : ""));
+               if(tg) RxaText(RQ_PFX + "h" + IntegerToString(ti) + "_" + IntegerToString(i) + "t", iTime(_Symbol, PERIOD_CURRENT, 0) + PeriodSeconds() * 3, gZmTgtValue,
+                              " " + gZmT[ti].name + " " + (l.dir > 0 ? "up" : "down") + " line " + DoubleToString(gZmTgtValue, _Digits), cZmPurple, 7, ANCHOR_LEFT, false, "");
+              }
+           }
      }
+   // 2.17 reversal zones at the real pivots (owner: RBD = the peak, DBR = the valley) that have a reason: the zone engine
+   // draws its own bases, these come from the model; the 4 nearest to price, fresh or tested, not removed
+   if(InpZmZoneFilter)
+     {
+      // 2.19 / 2.20 (zvModel.ts zmDrawZones): boxes never overlap - each candidate (nearest to price first) is drawn only when
+      // its price range is free of the REALIGN box and of the zone boxes already drawn (the zone engine's, then these)
+      ZmBoxKeepBase();
+      double px = SymbolInfoDouble(_Symbol, SYMBOL_BID);
+      int pick[]; double pd[]; int np = 0;
+      for(int k = 0; k < ArraySize(gZmT[ci].zones); k++)
+        {
+         ZmZone z = gZmT[ci].zones[k];
+         if(!z.pivot || z.removed || z.range || z.reasons == 0 || z.legBar < 1 || z.base1 >= gZmT[ci].S.n || z.legBar > InpMaxZoneAge) continue;
+         ArrayResize(pick, np + 1); ArrayResize(pd, np + 1); pick[np] = k; pd[np] = MathMin(MathAbs(z.prox - px), MathAbs(z.dist - px)); np++;
+        }
+      int drawn = 0;
+      for(int a = 0; a < np && drawn < 4; a++)
+        {
+         int bi = a;
+         for(int b = a + 1; b < np; b++) if(pd[b] < pd[bi]) bi = b;
+         int tk = pick[a]; pick[a] = pick[bi]; pick[bi] = tk; double td = pd[a]; pd[a] = pd[bi]; pd[bi] = td;
+         ZmZone z = gZmT[ci].zones[pick[a]];
+         if(!ZmBoxFree(z.prox, z.dist)) continue;
+         ZmBoxAdd(z.prox, z.dist);
+         string nm = RQ_PFX + "pz" + IntegerToString(drawn);
+         drawn++;
+         color zc = z.dir > 0 ? InpDemandLine : InpSupplyLine;
+         ObjectCreate(0, nm, OBJ_RECTANGLE, 0, gZmT[ci].S.T[z.base1], ZmHi(z), iTime(_Symbol, PERIOD_CURRENT, 0) + PeriodSeconds() * 10, ZmLo(z));
+         ObjectSetInteger(0, nm, OBJPROP_COLOR, zc); ObjectSetInteger(0, nm, OBJPROP_STYLE, STYLE_DOT); ObjectSetInteger(0, nm, OBJPROP_WIDTH, 1);
+         ObjectSetInteger(0, nm, OBJPROP_FILL, false); ObjectSetInteger(0, nm, OBJPROP_BACK, true); ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
+         string lab = (z.arrival ? "ARRIVAL " : "") + ZmPattern(z.pattern) + " " + ZmReasonTag(z) + " T" + IntegerToString(z.touches);
+         ObjectSetString(0, nm, OBJPROP_TOOLTIP, tfn + " reversal zone at a real " + (z.dir > 0 ? "valley" : "peak") + ": " + lab);
+         // 2.21 (owner: tags short, never stacked): "Arrival x7" / "BOS CHoCH"; the full text stays in the tooltip; a tag that would sit on another one is skipped
+         string stag = ZmShortTag(z);
+         datetime tt = gZmT[ci].S.T[z.base1];
+         if(stag != "" && TagFree(tt, z.dist, stag))
+            RxaText(nm + "t", tt, z.dist, stag, zc, 7, z.dir > 0 ? ANCHOR_LEFT_UPPER : ANCHOR_LEFT_LOWER, false, lab);
+        }
+     }
+   // the realignment target (purple box) on every TF of the chain
+   if(InpZmRealign && gZmHasTarget)
+     {
+      ZmZone z = gZmT[gZmTgtTf].zones[gZmTgtZone];
+      datetime t1 = gZmT[gZmTgtTf].S.T[MathMin(z.base1, gZmT[gZmTgtTf].S.n - 1)], t2 = iTime(_Symbol, PERIOD_CURRENT, 0) + PeriodSeconds() * 10;
+      string nm = RQ_PFX + "rz";
+      ObjectCreate(0, nm, OBJ_RECTANGLE, 0, t1, ZmHi(z), t2, ZmLo(z));
+      ObjectSetInteger(0, nm, OBJPROP_COLOR, cZmPurple); ObjectSetInteger(0, nm, OBJPROP_STYLE, STYLE_SOLID); ObjectSetInteger(0, nm, OBJPROP_WIDTH, 1);
+      ObjectSetInteger(0, nm, OBJPROP_FILL, false); ObjectSetInteger(0, nm, OBJPROP_BACK, true); ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);   // 2.21: thin outline behind the candles, no fill
+      string lab = "REALIGN " + gZmT[gZmTgtTf].name + " " + DoubleToString(ZmLo(z), _Digits) + "-" + DoubleToString(ZmHi(z), _Digits)
+                 + (gZmTgtLine >= 0 ? " (" + gZmT[gZmTgtLineTf].name + " " + (gZmT[gZmTgtLineTf].lines[gZmTgtLine].dir > 0 ? "up" : "down") + " line " + DoubleToString(gZmTgtValue, _Digits) + ")" : "");
+      ObjectSetString(0, nm, OBJPROP_TOOLTIP, lab + ": where the " + (gZmC >= 0 ? gZmT[gZmIdx[gZmC]].name : "") + " correction is expected to end; " + (gZmT[gZmTgtTf].zones[gZmTgtZone].touches > 0 ? "tapped: confirmation only" : "fresh"));
+      // 2.19 / 2.20 (owner: labels never over candles): the label goes on the box top, else under the box bottom, at the box
+      // start or at its right end (the end first when the box starts in the right half of the visible bars: never clipped),
+      // where no candle under the label's span (about StringLen x 7 px) reaches it; else above the candles at that end
+      int fv = (int)ChartGetInteger(0, CHART_FIRST_VISIBLE_BAR), wb = (int)ChartGetInteger(0, CHART_WIDTH_IN_BARS);
+      int wpx = (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS), nbars = iBars(_Symbol, PERIOD_CURRENT);
+      int s1 = iBarShift(_Symbol, PERIOD_CURRENT, t1, false);
+      double ppb = wb > 0 ? (double)wpx / wb : 6.0;
+      string vis = "REALIGN " + gZmT[gZmTgtTf].name + " " + DoubleToString(ZmLo(z), _Digits) + "-" + DoubleToString(ZmHi(z), _Digits);   // 2.21: the line part stays in the tooltip
+      int span = (int)MathCeil(StringLen(vis) * 7.0 / MathMax(1.0, ppb)) + 1;
+      double hiR = ZmHi(z), loR = DBL_MAX, hiL = ZmHi(z), loL = DBL_MAX;   // the candles under the label at the right end / at the box start
+      for(int q = 0; q <= span - 9 && q < nbars; q++) { hiR = MathMax(hiR, iHigh(_Symbol, PERIOD_CURRENT, q)); loR = MathMin(loR, iLow(_Symbol, PERIOD_CURRENT, q)); }
+      for(int q = MathMin(MathMax(s1, 0), nbars - 1); q >= 0 && q >= s1 - span; q--) { hiL = MathMax(hiL, iHigh(_Symbol, PERIOD_CURRENT, q)); loL = MathMin(loL, iLow(_Symbol, PERIOD_CURRENT, q)); }
+      bool rightFirst = s1 >= 0 && s1 < fv - wb / 2;
+      int side = -1; double ly = 0; bool under = false;                     // side 0 = right end, 1 = box start
+      for(int k = 0; k < 2 && side < 0; k++)
+        {
+         int sd = (k == 0) == rightFirst ? 0 : 1;
+         double hh = sd == 0 ? hiR : hiL, ll = sd == 0 ? loR : loL;
+         if(hh <= ZmHi(z)) { side = sd; ly = ZmHi(z); under = false; }
+         else if(ll >= ZmLo(z)) { side = sd; ly = ZmLo(z); under = true; }
+        }
+      if(side < 0) { side = rightFirst ? 0 : 1; ly = rightFirst ? hiR : hiL; under = false; }
+      if(side == 0) RxaText(nm + "t", iTime(_Symbol, PERIOD_CURRENT, 0) + PeriodSeconds() * 9, ly, vis, cZmPurple, 7, under ? ANCHOR_RIGHT_UPPER : ANCHOR_RIGHT_LOWER, false, lab);
+      else RxaText(nm + "t", t1, ly, vis, cZmPurple, 7, under ? ANCHOR_LEFT_UPPER : ANCHOR_LEFT_LOWER, false, lab);
+     }
+   if(gDotsOn)
+      for(int i = 0; i < ArraySize(gZmT[ci].piv); i++)
+        {
+         if(gZmT[ci].piv[i].conf < 0 || gZmT[ci].piv[i].bar < 1 || gZmT[ci].piv[i].bar >= gZmT[ci].S.n) continue;
+         string nm = RQ_PFX + "p" + IntegerToString(i);
+         ObjectCreate(0, nm, OBJ_ARROW, 0, gZmT[ci].S.T[gZmT[ci].piv[i].bar], gZmT[ci].piv[i].p);
+         ObjectSetInteger(0, nm, OBJPROP_ARROWCODE, 159);
+         ObjectSetInteger(0, nm, OBJPROP_COLOR, gZmT[ci].piv[i].t > 0 ? InpSupplyLine : InpDemandLine);
+         ObjectSetInteger(0, nm, OBJPROP_ANCHOR, gZmT[ci].piv[i].t > 0 ? ANCHOR_BOTTOM : ANCHOR_TOP);
+         ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
+         ObjectSetString(0, nm, OBJPROP_TOOLTIP, tfn + (gZmT[ci].piv[i].t > 0 ? " REAL peak (the end of a real correction)" : " REAL valley (the end of a real correction)"));
+        }
+   if(InpZmDebug)                                       // every model line of this TF (history), thin grey
+      for(int i = 0; i < ArraySize(gZmT[ci].lines); i++) ZmDrawLine(gZmT[ci], gZmT[ci].lines[i], RQ_PFX + "dbg" + IntegerToString(i), clrSilver, STYLE_DOT, 1, "debug: model line " + IntegerToString(i));
+   if(InpRealPhase) RqLabel(RQ_PFX + "ph", 92, "STRUCTURE " + gZmStructure, InpText);
   }
+// one model reading (all chain TFs) + the consumers: Bias / Direction / zone notes read it from here on
 datetime gRqT0 = 0, gRqTH = 0;
 int      gRqTries = 0;
-// the host calls this after RxaTick on every OnCalculate: a full reading when a bar opened on this chart or its HTF
+bool     gZmAlertArmed = false;
+void ZmRun()
+  {
+   ZM_rc = InpRealRC; ZM_q1 = InpZmQ1; ZM_q2 = InpZmQ2; ZM_p1Retrace = InpZmP1Retrace; ZM_lineMode = InpZmLineMode;
+   ZM_bosN = InpZm218 ? 1 : 0; ZM_p1Low = InpZm218 ? 1 : 0; ZM_momRun = InpZm218 ? 1 : 0; ZM_momBars = InpZm218 ? 5 : 0; ZM_pivZones = InpZm218 ? 3 : 2;
+   ZM_wickBrk = InpZm220 ? 1 : 0; ZM_redraw = InpZm220 ? 1 : 0; ZM_vArea = InpZm220 ? 0.25 : 0; ZM_brkConf = InpZm220 ? 1 : 0; ZM_sw1 = InpZm220 ? 1 : 0; ZM_bos2 = InpZm220 ? 1 : 0;
+   gZmZoneFilter = false; gZmChartIdx = -1;
+   if(!InpZmOn) { gZmOk = false; return; }
+   int cm = RxTfMin(PERIOD_CURRENT);
+   bool full = ZmModelRun(_Symbol, cm, SymbolInfoDouble(_Symbol, SYMBOL_BID), _Digits);
+   gRqTries = full ? 0 : gRqTries + 1;                  // a TF still loading: RqTick reads again (never dropped silently)
+   if(!gZmOk) return;
+   int cp = ZmChartPos(cm);                             // MT5-only TFs (H2 / H3 / H6 / H8 / H12 / M20 ...) draw the nearest chain TF by time
+   for(int k = 0; k < gZmN; k++) if(gZmIdx[k] == cp) gZmChartIdx = gZmIdx[k];
+   gZmZoneFilter = InpZmZoneFilter && !InpOwnerRules;   // 2.22: my zones are all drawn (nearest first), as BotView
+  }
+// the old direction writers read the model (2.16): Bias = the model's bias, DIRECTION box = the model's message
+void ZmApply()
+  {
+   if(!gZmOk) return;
+   gTrend = gZmBias; gHBias = 0; gHBiasTxt = "";
+   gDirOk = true; gDir = gZmBias; gDirQ = gZmBias != 0 ? 2 : 0; gDirSide = gZmBias;
+   gDirHead = "DIRECTION: " + gZmBiasTxt;
+   gDirTxt[0] = "NOW: " + gZmNow; gDirTxt[1] = "TARGET: " + gZmTarget; gDirTxt[2] = "THEN: " + gZmThen; gDirTxt[3] = "FLIP: " + gZmFlip;
+   drN = 0; gWowN = 0;
+  }
+// break alerts from the model (never on load): a trend line of this chart that was live at the previous reading and is broken
+// now (2.20: the break is known when a full-bodied candle confirms it, dated at the first close beyond, so not only bar 1);
+// lines are keyed by their anchor times (a redraw moves anchor 2: no alert)
+string gZmLivePrev = "";
+void ZmAlerts()
+  {
+   if(!gZmOk || gZmChartIdx < 0 || !InpZmAlertBreak) { gZmAlertArmed = true; gZmLivePrev = ""; return; }
+   int ci = gZmChartIdx;
+   string now = "";
+   for(int i = 0; i < ArraySize(gZmT[ci].lines); i++)
+     {
+      ZmLine l = gZmT[ci].lines[i];
+      if(l.kind != 0 || l.a < 1 || l.a >= gZmT[ci].S.n || l.b < 1 || l.b >= gZmT[ci].S.n) continue;
+      string key = "|" + IntegerToString((long)gZmT[ci].S.T[l.a]) + "_" + IntegerToString((long)gZmT[ci].S.T[l.b]) + "_" + IntegerToString(l.dir) + "|";
+      if(l.brokenAt < 0) { now += key; continue; }
+      if(!gZmAlertArmed || StringFind(gZmLivePrev, key) < 0 || l.brokenAt >= gZmT[ci].S.n) continue;
+      string msg = _Symbol + " " + gZmT[ci].name + ": " + (l.dir > 0 ? "up" : "down") + " trend line broken (close " + (l.dir > 0 ? "below" : "above") + " "
+                 + DoubleToString(ZmAt(l, l.brokenAt), _Digits) + " on " + TimeToString(gZmT[ci].S.T[l.brokenAt], TIME_DATE | TIME_MINUTES) + ", confirmed by a full-bodied candle)";
+      Alert(msg); if(InpPush) SendNotification(msg);
+     }
+   gZmLivePrev = now;
+   gZmAlertArmed = true;
+  }
+// the host calls this on every OnCalculate: a full reading when a bar opened on this chart or its HTF, or a TF was loading
 void RqTick()
   {
-   if(InpRealLines || InpOwnerRules) { ObjectDelete(0, RXA_PFX + "mom"); ObjectDelete(0, RXA_PFX + "momt"); }   // the RFX_STRUCT momentum line replaces Kevin's
-   if(!(InpRealLines || InpRealPivots || InpRealPhase)) return;
+   if(InpRealLines) { ObjectDelete(0, RXA_PFX + "mom"); ObjectDelete(0, RXA_PFX + "momt"); }   // the model's momentum lines replace Kevin's
    int hm = RxHigherTf(RxTfMin(PERIOD_CURRENT));
    datetime t0 = iTime(_Symbol, PERIOD_CURRENT, 0), th = hm > 0 ? iTime(_Symbol, RxTfEnum(hm), 0) : 0;
-   if(t0 == gRqT0 && th == gRqTH) return;
+   bool retry = gRqTries > 0 && gRqTries < 30;
+   if(t0 == gRqT0 && th == gRqTH && !retry) return;
    gRqT0 = t0; gRqTH = th;
-   RqRun();
-   if(ObjectFind(0, RQ_PFX + "ph") < 0 && gRqTries < 30) { gRqTries++; gRqT0 = 0; }   // history still loading: read again
-   else gRqTries = 0;
+   if(retry) { ZmRun(); ZmApply(); DrawDirBox(); }
+   ZmDrawChart();
    ChartRedraw();
   }
-// ==== RFX_STRUCT_CHART END ====
+// ==== RFX_MODEL_CHART END ====
 
 
 // v2 per drawn zone, parallel to zKey[] (filled by RegZone + V2Zones): Z index, the v1 ZoneNotes counts, DNA, lenses
@@ -925,7 +1174,7 @@ void ApplyTheme()
    // only colours still on their default are switched; your own colour choices are kept
    if(InpDemandFill == C'200,232,203') cDemandFill = C'26,70,42';
    if(InpSupplyFill == C'246,212,198') cSupplyFill = C'86,36,30';
-   if(InpHtfFill == C'224,216,250')    cHtfFill = C'58,50,96';
+   if(InpHtfFill == C'224,216,250')    cHtfFill = clrNONE;    // 2.21: no dark navy / purple block on a dark chart: the HTF band is a thin lavender outline (DrawZones)
    if(InpDemandLine == C'46,139,87')   cDemandLine = C'80,200,120';
    if(InpSupplyLine == C'200,60,60')   cSupplyLine = C'235,95,95';
    if(InpMuted == C'170,170,170')      cMuted = C'120,120,120';
@@ -943,10 +1192,13 @@ void ApplyTheme()
 //+------------------------------------------------------------------+
 //| Init / deinit                                                    |
 //+------------------------------------------------------------------+
-//--- Labels ON/OFF button: hides every chart text label (zone names, tags, prices, trendline text) in one click
+//--- Labels ON/OFF button: hides every chart text (zone names, tags, prices, trendline text, momentum, plan / bot-order texts, stars) in one click
 #define LBL_BTN "RFXB_lbl"
-bool gLblOff = false;
+#define PNL_BTN "RFXZVB_pnl"      // 2.21: not RFXB_ (the ZoneBot reads RFXB_p* as its Approve buttons)
+#define DOT_BTN "RFXZVB_dot"
 string LblKey() { return "RFXZV_lblOff_" + IntegerToString(ChartID()); }
+string PnlKey() { return "RFXZV_pnlOff_" + IntegerToString(ChartID()); }
+string DotKey() { return "RFXZV_dotOn_" + IntegerToString(ChartID()); }
 bool LblOurs(string nm)
   {
    if(StringFind(nm, "RFXV2_d") == 0 || StringFind(nm, "RFXV2_P") == 0 || StringFind(nm, "RFXP2_") == 0 || StringFind(nm, "RFXS_") == 0) return(false);   // panels / click-box plan stay
@@ -966,16 +1218,30 @@ bool LblWanted(string nm)
    if(StringFind(nm, "RFXV2_jB") == 0 || StringFind(nm, PFX + "rjw") == 0) return(InpLblRaja);
    return(true);                                                     // names / tags have their own draw switches (InpShowNames, InpLensTag)
   }
-// hides text objects: all of them while the button is OFF, otherwise only the kinds switched off in the Labels group
+// 2.21: true = this text-like object of ours (OBJ_TEXT, the emotional-candle stars, the bot-order / STRUCTURE / arrival-summary OBJ_LABELs)
+// is hidden right now: all of them while the button is OFF, otherwise only the kinds switched off in the Labels group
+bool LblHidden(string nm, ENUM_OBJECT ty)
+  {
+   bool ours = false;
+   if(ty == OBJ_TEXT) ours = LblOurs(nm);
+   else if(ty == OBJ_ARROW) ours = StringFind(nm, PFX + "emo") == 0;
+   else if(ty == OBJ_LABEL) ours = StringFind(nm, "RFXN_") == 0 || nm == "RFXV2_Qph" || nm == RXA_PFX + "sum";
+   if(!ours) return(false);
+   return(gLblOff || !LblWanted(nm));
+  }
+// 2.21: called right after a text-like object is created (Txt, RxaText, the labels), so a redraw that runs after the button never shows a hidden text again
+void LblHook(string nm)
+  {
+   if(LblHidden(nm, (ENUM_OBJECT)ObjectGetInteger(0, nm, OBJPROP_TYPE))) ObjectSetInteger(0, nm, OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
+  }
+// hides every existing text-like object of ours that is switched off (a sweep after each full redraw and on the button click)
 void LblApply()
   {
    int n = ObjectsTotal(0, -1, -1);
    for(int i = n - 1; i >= 0; i--)
      {
       string nm = ObjectName(0, i, -1, -1);
-      if(!LblOurs(nm)) continue;
-      if((ENUM_OBJECT)ObjectGetInteger(0, nm, OBJPROP_TYPE) != OBJ_TEXT) continue;
-      if(gLblOff || !LblWanted(nm)) ObjectSetInteger(0, nm, OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
+      if(LblHidden(nm, (ENUM_OBJECT)ObjectGetInteger(0, nm, OBJPROP_TYPE))) ObjectSetInteger(0, nm, OBJPROP_TIMEFRAMES, OBJ_NO_PERIODS);
      }
   }
 void LblButton()
@@ -1001,18 +1267,55 @@ void LblButton()
    ObjectSetInteger(0, LBL_BTN, OBJPROP_COLOR, clrWhite);
    ObjectSetInteger(0, LBL_BTN, OBJPROP_BORDER_COLOR, gLblOff ? C'70,70,70' : C'60,90,160');
   }
+// 2.21: a second / third button in the Labels button's style (bottom-left row): word = "Panels" / "Dots", on = the state shown
+void BtnMake(string nm, int x, int w, string word, bool on)
+  {
+   if(ObjectFind(0, nm) < 0)
+     {
+      ObjectCreate(0, nm, OBJ_BUTTON, 0, 0, 0);
+      ObjectSetInteger(0, nm, OBJPROP_CORNER, CORNER_LEFT_LOWER);
+      ObjectSetInteger(0, nm, OBJPROP_XDISTANCE, x);
+      ObjectSetInteger(0, nm, OBJPROP_YDISTANCE, 30);
+      ObjectSetInteger(0, nm, OBJPROP_XSIZE, w);
+      ObjectSetInteger(0, nm, OBJPROP_YSIZE, 22);
+      ObjectSetString(0, nm, OBJPROP_FONT, "Arial");
+      ObjectSetInteger(0, nm, OBJPROP_FONTSIZE, 8);
+      ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, nm, OBJPROP_HIDDEN, true);
+      ObjectSetInteger(0, nm, OBJPROP_ZORDER, 10);
+     }
+   ObjectSetString(0, nm, OBJPROP_TEXT, word + (on ? ": ON" : ": OFF"));
+   ObjectSetInteger(0, nm, OBJPROP_STATE, false);
+   ObjectSetInteger(0, nm, OBJPROP_BGCOLOR, on ? C'60,90,160' : C'70,70,70');
+   ObjectSetInteger(0, nm, OBJPROP_COLOR, clrWhite);
+   ObjectSetInteger(0, nm, OBJPROP_BORDER_COLOR, on ? C'60,90,160' : C'70,70,70');
+  }
+void PnlButton()
+  {
+   if(!InpPanelButton) { ObjectDelete(0, PNL_BTN); return; }
+   BtnMake(PNL_BTN, 108, 88, "Panels", !gPnlOff);
+  }
+void DotsButton()
+  {
+   if(!InpDotsButton) { ObjectDelete(0, DOT_BTN); return; }
+   BtnMake(DOT_BTN, 200, 80, "Dots", gDotsOn);
+  }
+void Buttons() { LblButton(); PnlButton(); DotsButton(); }
 
 int OnInit()
   {
    CTF = Period();
    gLblOff = GlobalVariableCheck(LblKey()) && GlobalVariableGet(LblKey()) > 0.5;   // remembered per chart (survives a timeframe change)
-   LblButton();
+   gPnlOff = InpPanelButton && GlobalVariableCheck(PnlKey()) && GlobalVariableGet(PnlKey()) > 0.5;   // 2.21: panels shown unless switched off on this chart
+   gDotsOn = (InpDotsButton && GlobalVariableCheck(DotKey())) ? (GlobalVariableGet(DotKey()) > 0.5) : InpRealPivots;   // 2.21: dots follow the input until the button is used
+   Buttons();
    // ---- Raja v2.1 (A) ---- inputs -> core switches (the core defaults = v2.00, which ZoneBot keeps)
    RjA_RmMode = InpRemovalMode; RjA_StrongRun = InpRjAStrongRun; RjA_ArrDepart = InpRjAArrClose; RjA_TouchTF = InpRjATouchTF;
    RjA_ShowTested = InpRjAShowTested; RjA_Adjacent = InpRjAAdjacent; RjA_FlipTL = InpRjAFlipTL; RjA_OppHtfVeto = InpRjAOppHtfVeto;
    RjA_TLTouch = InpRjATLTouches; RjA_NearLine = InpRjANearLine; RjA_FarPips = InpRjFarFromLinePips; RjA_Lens8 = InpRjALens8;
-   gRsHideOld = InpRealLines && !InpOwnerRules; RS_RC = InpRealRC;                    // v2.15 the owner's teaching (RFX_STRUCT)
-   RjO_Owner = InpOwnerRules;                                        // v2.16: the owner's zones + line-chart trend lines (core default false)
+   RjO_Owner = InpOwnerRules;                                        // 2.22: the owner's zones + line-chart trend lines (core default false)
+   gRsHideOld = (InpRealLines || InpZmOn) && !InpOwnerRules;                             // 2.16: the model's lines replace the old chart-TF lines
+   gRqT0 = 0; gRqTH = 0; gRqTries = 0; gZmAlertArmed = false;
    ZvTwoPivot = InpTLTwoPivot;                                       // v2.13: owner trend-line rule (core default false = ZoneBot)
    gRxaT0 = 0; gRxaArmed = false;
    ApplyTheme();
@@ -1035,7 +1338,7 @@ void OnDeinit(const int r)
    if(gRs) RsClose();
    ObjectsDeleteAll(0, PFX); ObjectsDeleteAll(0, "RFXN_"); ObjectsDeleteAll(0, "RFXP2_"); ObjectsDeleteAll(0, "RFXS_"); Comment("");
    ObjectsDeleteAll(0, "RFXV2_");
-   ObjectDelete(0, LBL_BTN);
+   ObjectDelete(0, LBL_BTN); ObjectDelete(0, PNL_BTN); ObjectDelete(0, DOT_BTN);
    if(InpExportGV) GlobalVariablesDeleteAll(RFX_GVPrefix(_Symbol, TfName(CTF)));   // v2 M10: no stale export
    for(int k = 0; k < aN; k++) if(aH[k] != INVALID_HANDLE) IndicatorRelease(aH[k]);
    aN = 0;
@@ -1254,7 +1557,25 @@ void OnChartEvent(const int id, const long &lparam, const double &dparam, const 
   {
    if(id == CHARTEVENT_OBJECT_CLICK)
      {
-      if(sparam == LBL_BTN) { gLblOff = !gLblOff; GlobalVariableSet(LblKey(), gLblOff ? 1.0 : 0.0); LblButton(); if(gLblOff) LblApply(); else if(lastDraw > 0) Redraw(); ChartRedraw(); return; }
+      if(sparam == LBL_BTN)
+        {
+         gLblOff = !gLblOff; GlobalVariableSet(LblKey(), gLblOff ? 1.0 : 0.0); LblButton(); ObjectSetInteger(0, LBL_BTN, OBJPROP_STATE, false);
+         if(gLblOff) LblApply();
+         else { if(lastDraw > 0) Redraw(); RxaTick(true); }              // 2.21: the arrival texts are drawn by RxaRun, not by Redraw
+         ChartRedraw(); return;
+        }
+      if(sparam == PNL_BTN)                                                                  // 2.21: both info panels in one click
+        {
+         gPnlOff = !gPnlOff; GlobalVariableSet(PnlKey(), gPnlOff ? 1.0 : 0.0); PnlButton(); ObjectSetInteger(0, PNL_BTN, OBJPROP_STATE, false);
+         DrawCompact(); NoSelect("RFXS_"); DrawDirBox();
+         if(InpShowPanel && !InpCompactPanel) Comment(gPnlOff ? "" : gPanL + DirComment());
+         ChartRedraw(); return;
+        }
+      if(sparam == DOT_BTN)                                                                  // 2.21: the real peak / valley dots
+        {
+         gDotsOn = !gDotsOn; GlobalVariableSet(DotKey(), gDotsOn ? 1.0 : 0.0); DotsButton(); ObjectSetInteger(0, DOT_BTN, OBJPROP_STATE, false);
+         ZmDrawChart(); ChartRedraw(); return;
+        }
       if(sparam == "RFXS_h") { gPanelOpen = !gPanelOpen; DrawCompact(); NoSelect("RFXS_"); DrawDirBox(); ChartRedraw(); return; }
       if(sparam == "RFXV2_dh") { gDirOpen = !gDirOpen; DrawDirBox(); ChartRedraw(); return; }
       if(StringFind(sparam, "RFXV2_d") == 0) return;                                        // a click inside the Direction box keeps the click box open
@@ -1302,7 +1623,7 @@ int OnCalculate(const int rates_total, const int prev_calculated, const datetime
       CheckTouch();
       V2CheckAlerts();
       RxaTick(false);                                                 // v2.13 arrival: re-read only when a chart / HTF / LTF bar opened
-      RqTick();                                                       // v2.15 the owner's teaching (RFX_STRUCT)
+      RqTick();                                                       // 2.16 the structure model (RFX_MODEL)
       return rates_total;
      }
    if(!DataReady() && gTries < 30) { gTries++; return 0; }    // MT5 still loading the HTF history / ATR: try again next tick
@@ -1325,13 +1646,13 @@ void Redraw()
    AtrReset();
    for(int k = 0; k < aN; k++) aB0[k] = iTime(_Symbol, aTf[k], 0);
    ObjectsDeleteAll(0, PFX);
-   ClearReg();
+   ClearReg(); TagReset();                                           // 2.21: tags never stack (the HTF band's come first)
    { ENUM_TIMEFRAMES h0 = HtfOf(CTF); gTrend = h0 > 0 ? HtfTrend(_Symbol, h0) : 0; }
    Detect(_Symbol, CTF, Z, true);
    gHTF = PERIOD_CURRENT; gHUpOn = false; gHDnOn = false; gHBias = 0; gHBiasTxt = "";
    { ENUM_TIMEFRAMES h = HtfOf(CTF);                                  // HTF lines first, shown on this chart for precision
      // the higher timeframes above this chart (e.g. M15 -> H1, H4, D1): thin dotted gold, for multi-timeframe analysis
-     if(InpShowHTFLines)
+     if(InpShowHTFLines || InpOwnerRules)                             // 2.22: my rules: the higher timeframes' lines by the same rule
         for(int lv = InpHTFLevels; lv >= 1; lv--)
           {
            ENUM_TIMEFRAMES t = StepUp(CTF, lv);
@@ -1341,17 +1662,24 @@ void Redraw()
           }
      if(h > 0 && gHTF == 0) { gTF = h; Trendlines(_Symbol, h); TLBias(); CopyHtfLine(h); } }
    if(InpTLBias && gHBias != 0) gTrend = gHBias;                    // a broken HTF trendline sets the bias (the newest break wins)
+   ZmRun();                                                          // 2.16: the ONE structure model (all chain TFs)
+   if(gZmOk) { gTrend = gZmBias; gHBias = 0; gHBiasTxt = ""; }       // Bias + zone notes read the model
    gTF = CTF;
    Trendlines(_Symbol, CTF);                                         // this chart: chain + channel use it; drawn only if InpShowTrendlines
    DedupeTL();
    Qualify();
-   DirRun();                                                         // v2 Direction engine: reads the v1 results, draws nothing itself
+   DirRun();                                                         // v2 Direction engine (curve, WOW); its text is replaced by the model below
+   ZmApply();                                                        // 2.16: DIRECTION box / alerts / export = the model's ONE message
    if(InpBiasSource == 1 && gDirOk) gTrend = gDir;                   // off by default: v1 gTrend drives the zone notes
    if(InpShowHTF) { ENUM_TIMEFRAMES h = HtfOf(CTF); if(h > 0) { Detect(_Symbol, h, HZ, false); DrawZones(HZ, true); } }   // HTF band first, underneath
    RjC_PrepareHide();                                                // Raja v2.1 C: InpRjOnlyStrongArrival (off by default: nothing hidden)
    V2MergePrepare();                                                 // v2 merge overlap (off by default: nothing hidden)
+   ZmBoxReset();                                                     // 2.19 / 2.20: zone boxes never overlap (the REALIGN box first)
+   if(gZmOk && InpZmRealign && gZmHasTarget) ZmBoxAdd(gZmT[gZmTgtTf].zones[gZmTgtZone].prox, gZmT[gZmTgtTf].zones[gZmTgtZone].dist);
    DrawZones(Z, false);
+   ZmBoxSetBase();
    V2Zones();                                                        // v2: DNA + lenses for the drawn zones, compact tags (RFXV2_t / RFXV2_m only)
+   TagSetBase();                                                     // 2.21: the model's tags (ZmDrawChart) start after these
    if(InpShowEmotional) MarkEmotional();
    if(InpRjWickFill) RjC_WickFill();                                 // Raja v2.1 C (off by default)
    if(InpShowPanel || InpShowPlan) Panel();
@@ -1365,8 +1693,9 @@ void Redraw()
    V2WowAlert();
    RjC_Alerts();                                                     // Raja v2.1 C: confirmation + management alerts (off by default)
    if(InpExportGV) V2ExportGV();                                     // v2 M10: ZoneBot export (off by default)
+   ZmDrawChart(); ZmAlerts();                                        // 2.16: the model's lines, target box, pivots, STRUCTURE + break alerts
    gArmed = true;
-   LblButton(); LblApply();                                          // v2.11: Labels group + ON/OFF button, after every redraw
+   Buttons(); LblApply();                                            // v2.11 / 2.21: Labels, Panels and Dots buttons + the Labels group, after every redraw
    ChartRedraw();
    if(InpDumpObjects) DumpObjects();                                 // v2 M0 golden master (off by default)
   }
@@ -1388,6 +1717,7 @@ void MarkEmotional()
       ObjectSetInteger(0, nm, OBJPROP_COLOR, InpEmoColor);
       ObjectSetInteger(0, nm, OBJPROP_WIDTH, 1);
       ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
+      LblHook(nm);                                                   // 2.21: the stars are part of the Labels button
       ObjectSetString(0, nm, OBJPROP_TOOLTIP, StringFormat("Emotional candle: %.1f x ATR. Often news or a stop run. Its wick does not remove a zone - only a body close beyond the distal does.", x));
      }
   }
@@ -1421,6 +1751,7 @@ void Txt(string nm, datetime t, double p, string txt, color c, int size, int anc
    ObjectSetInteger(0, nm, OBJPROP_FONTSIZE, size);
    ObjectSetInteger(0, nm, OBJPROP_COLOR, c);
    ObjectSetInteger(0, nm, OBJPROP_ANCHOR, anchor);
+   LblHook(nm);                                                      // 2.21: Labels OFF hides every text at creation
   }
 void HLine(string nm, datetime t1, datetime t2, double p, color c, int style, int width)
   {
@@ -1441,7 +1772,7 @@ void Explain(Zone &z)
    double saEdge = z.dir > 0 ? cL(z.saBar) : cH(z.saBar);
    Txt(id + "s", cT(z.saBar), z.dir > 0 ? cH(z.saBar) : cL(z.saBar), "3 stay away", c, 7, z.dir > 0 ? ANCHOR_LOWER : ANCHOR_UPPER);
    ObjectCreate(0, id + "g", OBJ_TREND, 0, cT(z.saBar), saEdge, cT(z.saBar), z.prox);
-   ObjectSetInteger(0, id + "g", OBJPROP_RAY_RIGHT, false); ObjectSetInteger(0, id + "g", OBJPROP_COLOR, clrGoldenrod); ObjectSetInteger(0, id + "g", OBJPROP_WIDTH, 2);
+   ObjectSetInteger(0, id + "g", OBJPROP_RAY_RIGHT, false); ObjectSetInteger(0, id + "g", OBJPROP_COLOR, clrGoldenrod); ObjectSetInteger(0, id + "g", OBJPROP_WIDTH, 1);
    Txt(id + "gs", cT(z.saBar), (saEdge + z.prox) / 2, "  4 space", clrGoldenrod, 7, ANCHOR_LEFT);
   }
 
@@ -1457,7 +1788,7 @@ void Panel()
    double spread = SAsk() - SBid();
    string L = StringFormat("ZoneVision  %s %s  ->  bias from %s\n", _Symbol, TfName(CTF), htf > 0 ? TfName(htf) : "-");
    L += "Bias: " + (trend > 0 ? "UP - buys only" : (trend < 0 ? "DOWN - sells only" : "unclear - bot waits")) + "\n";
-   L += "Structure: " + StructureNow() + "\n";
+   L += "Structure: " + (gZmOk ? gZmStructure : StructureNow()) + "\n";
    if(InpShowLegend) L += "Key: VP = valley/peak (reversal), CP = continuation, clear space = gap under the stay-away candle,\n      ATR = average candle size, HTF = higher timeframe, x = deal-breaker, - = weakness, + = strength\n";
    if(gHBiasTxt != "") L += "Trendline bias: " + (gHBias > 0 ? "UP - " : "DOWN - ") + gHBiasTxt + "\n";
    if(RjC_GoldLTF()) L += "Raja: prefer XAUAUD on LTF (gold hunts stops below H1)\n";   // Raja v2.1 C
@@ -1528,7 +1859,7 @@ void Panel()
       if(InpShowPlan && why == "")
         {
          datetime t1 = cT(0) + PeriodSeconds() * 2, t2 = cT(0) + PeriodSeconds() * 18;
-         HLine(PFX + "pe", t1, t2, entry, cPlanEntry, STYLE_SOLID, 2); Txt(PFX + "pet", t2, entry, " entry", cPlanEntry, 7, ANCHOR_LEFT);
+         HLine(PFX + "pe", t1, t2, entry, cPlanEntry, STYLE_SOLID, 1); Txt(PFX + "pet", t2, entry, " entry", cPlanEntry, 7, ANCHOR_LEFT);
          HLine(PFX + "ps", t1, t2, sl, cSupplyLine, STYLE_DOT, 1);    Txt(PFX + "pst", t2, sl, " SL", cSupplyLine, 7, ANCHOR_LEFT);
          HLine(PFX + "pt", t1, t2, tp, cDemandLine, STYLE_DOT, 1);    Txt(PFX + "ptt", t2, tp, " TP", cDemandLine, 7, ANCHOR_LEFT);
         }
@@ -1545,14 +1876,14 @@ void Panel()
       ObjectCreate(0, PFX + "bias", OBJ_ARROW, 0, cT(0) + PeriodSeconds() * 8, y);
       ObjectSetInteger(0, PFX + "bias", OBJPROP_ARROWCODE, trend > 0 ? 233 : 234);
       ObjectSetInteger(0, PFX + "bias", OBJPROP_COLOR, trend > 0 ? cDemandLine : cSupplyLine);
-      ObjectSetInteger(0, PFX + "bias", OBJPROP_WIDTH, 3);
+      ObjectSetInteger(0, PFX + "bias", OBJPROP_WIDTH, 1);
       ObjectSetString(0, PFX + "bias", OBJPROP_TOOLTIP, "HTF bias " + (trend > 0 ? "up" : "down"));
      }
    gPanL = L; gPanPlan = plan;
    if(InpShowPanel)
      {
       if(InpCompactPanel) { Comment(""); DrawCompact(); }
-      else Comment(L + DirComment());
+      else Comment(gPnlOff ? "" : L + DirComment());
      }
   }
 
@@ -1560,11 +1891,16 @@ void Panel()
 //| MT5 compact panel (top-left, click the header to collapse)       |
 //+------------------------------------------------------------------+
 void SRow(string t, color c) { int n = ArraySize(sR); ArrayResize(sR, n + 1); ArrayResize(sC, n + 1); sR[n] = t; sC[n] = c; }
+// 2.21 (owner: the panels covered the chart): both info panels are PNL_W px wide, font 8, rows wrapped at PNL_WRAP characters
+#define PNL_W    270
+#define PNL_WRAP 36
+#define PNL_ROW  13
+bool PnlEmpty(string t) { return StringLen(t) == 0 || t == "-" || LblEnds(t, ": -"); }   // a row that says nothing ("TARGET: -") is dropped
 void DrawCompact()
   {
    ObjectsDeleteAll(0, "RFXS_");
    gPanW = 0; gPanH = 0;
-   if(!InpShowPanel || !InpCompactPanel) return;
+   if(!InpShowPanel || !InpCompactPanel || gPnlOff) return;
    ArrayResize(sR, 0); ArrayResize(sC, 0);
    ENUM_TIMEFRAMES htf = HtfOf(CTF), dtf = htf > 0 ? htf : CTF;
    double hatr = MathMax(ATR(dtf, 1), _Point), mid = Mid();
@@ -1572,10 +1908,12 @@ void DrawCompact()
    if(gPanelOpen)
      {
       string bias = gTrend > 0 ? "UP - buys only" : (gTrend < 0 ? "DOWN - sells only" : "unclear - bot waits");
-      string why = gTrend == 0 ? "no clear HTF structure" : ((InpTLBias && gHBias != 0 && gHBias == gTrend) ? gHBiasTxt : (htf > 0 ? TfName(htf) + " swing highs / lows" : "-"));
-      SRow("Bias: " + bias, gTrend > 0 ? cDemandLine : (gTrend < 0 ? cSupplyLine : cPopFg));
-      SRow("   why: " + why, cPopFg);
-      SRow("Structure: " + StructureNow(), cPopFg);
+      string why = gZmOk ? gZmBiasTxt : (gTrend == 0 ? "no clear HTF structure" : ((InpTLBias && gHBias != 0 && gHBias == gTrend) ? gHBiasTxt : (htf > 0 ? TfName(htf) + " swing highs / lows" : "-")));
+      DAddWrap(sR, sC, "Bias: " + bias, gTrend > 0 ? cDemandLine : (gTrend < 0 ? cSupplyLine : cPopFg), PNL_WRAP);
+      if(!PnlEmpty(why)) DAddWrap(sR, sC, "why: " + why, cPopFg, PNL_WRAP);
+      string stc = gZmOk ? gZmStructure : StructureNow();                  // "3M UP impulse | MN UP corr | W1 DOWN corr"
+      StringReplace(stc, "  |  ", " | "); StringReplace(stc, " correction", " corr");
+      DAddWrap(sR, sC, "Structure: " + stc, cPopFg, PNL_WRAP);
       int bd = -1, bs = -1, act = 0, fr = 0;
       for(int k = 0; k < ArraySize(zKey); k++)
         {
@@ -1585,26 +1923,24 @@ void DrawCompact()
          if(zDir[k] > 0 && (bd < 0 || MathAbs(mid - zProx[k]) < MathAbs(mid - zProx[bd]))) bd = k;
          if(zDir[k] < 0 && (bs < 0 || MathAbs(mid - zProx[k]) < MathAbs(mid - zProx[bs]))) bs = k;
         }
-      SRow(bd >= 0 ? StringFormat("Strong demand: %s  (%.1f x %s ATR)", DoubleToString(zProx[bd], _Digits), MathAbs(mid - zProx[bd]) / hatr, TfName(dtf)) : "Strong demand: none in view", bd >= 0 ? cDemandLine : cPopFg);
-      SRow(bs >= 0 ? StringFormat("Strong supply: %s  (%.1f x %s ATR)", DoubleToString(zProx[bs], _Digits), MathAbs(mid - zProx[bs]) / hatr, TfName(dtf)) : "Strong supply: none in view", bs >= 0 ? cSupplyLine : cPopFg);
-      SRow(StringFormat("Zones in view: %d  (fresh %d)", act, fr), cPopFg);
-      if(RjC_Overext(1, mid)) SRow("Up channel OVEREXTENDED - no buys, wait", cBad);
-      if(RjC_Overext(-1, mid)) SRow("Down channel OVEREXTENDED - no sells, wait", cBad);
-      if(RjC_GoldLTF()) SRow("Raja: prefer XAUAUD on LTF", cBad);   // Raja v2.1 C
-      SRow(gPanPlan, StringFind(gPanPlan, "limit") >= 0 ? cPlanEntry : cPopHead);
+      if(bd >= 0) DAddWrap(sR, sC, StringFormat("Strong demand: %s (%.1f x %s ATR)", DoubleToString(zProx[bd], _Digits), MathAbs(mid - zProx[bd]) / hatr, TfName(dtf)), cDemandLine, PNL_WRAP);   // "none in view" rows are dropped
+      if(bs >= 0) DAddWrap(sR, sC, StringFormat("Strong supply: %s (%.1f x %s ATR)", DoubleToString(zProx[bs], _Digits), MathAbs(mid - zProx[bs]) / hatr, TfName(dtf)), cSupplyLine, PNL_WRAP);
+      if(act > 0) DAddWrap(sR, sC, StringFormat("Zones in view: %d (fresh %d)", act, fr), cPopFg, PNL_WRAP);
+      if(RjC_Overext(1, mid)) DAddWrap(sR, sC, "Up channel OVEREXTENDED - no buys, wait", cBad, PNL_WRAP);
+      if(RjC_Overext(-1, mid)) DAddWrap(sR, sC, "Down channel OVEREXTENDED - no sells, wait", cBad, PNL_WRAP);
+      if(RjC_GoldLTF()) DAddWrap(sR, sC, "Raja: prefer XAUAUD on LTF", cBad, PNL_WRAP);   // Raja v2.1 C
+      DAddWrap(sR, sC, gPanPlan, StringFind(gPanPlan, "limit") >= 0 ? cPlanEntry : cPopHead, PNL_WRAP);
      }
-   int rows = ArraySize(sR), w = StringLen(head);
-   for(int i = 0; i < rows; i++) w = MathMax(w, StringLen(sR[i]));
-   int bw = MathMax(w * 6 + 22, StringLen(head) * 7 + 22), x0 = PanelX(bw), y0 = 22, bh = 22 + 14 * rows + (rows > 0 ? 6 : 0);
+   int rows = ArraySize(sR), bw = PNL_W, x0 = PanelX(bw), y0 = 22, bh = 20 + PNL_ROW * rows + (rows > 0 ? 6 : 0);
    string tip = gPanL; if(StringLen(tip) > 900) tip = StringSubstr(tip, 0, 895) + "...";
    Box("RFXS_bg", x0, y0, bw, bh, cPopBg, cPopBorder); SeeThru("RFXS_bg");
    ObjectSetString(0, "RFXS_bg", OBJPROP_TOOLTIP, tip);
-   Lbl("RFXS_h", x0 + 8, y0 + 4, head, gTrend > 0 ? cDemandLine : (gTrend < 0 ? cSupplyLine : cPopHead), "Arial Bold", 9);
+   Lbl("RFXS_h", x0 + 8, y0 + 4, head, gTrend > 0 ? cDemandLine : (gTrend < 0 ? cSupplyLine : cPopHead), "Arial Bold", 8);
    ObjectSetString(0, "RFXS_h", OBJPROP_TOOLTIP, "Click to collapse / expand. Full panel:\n" + tip);
    ObjectSetInteger(0, "RFXS_h", OBJPROP_ZORDER, 10);
    for(int i = 0; i < rows; i++)
      {
-      Lbl("RFXS_" + IntegerToString(i), x0 + 8, y0 + 22 + 14 * i, sR[i], sC[i], "Arial", 8);
+      Lbl("RFXS_" + IntegerToString(i), x0 + 8, y0 + 20 + PNL_ROW * i, sR[i], sC[i], "Arial", 8);
       ObjectSetString(0, "RFXS_" + IntegerToString(i), OBJPROP_TOOLTIP, tip);
      }
    NoSelect("RFXS_");
@@ -1618,33 +1954,56 @@ void DrawCompact()
 void DAdd(string &a[], color &c[], string t, color k) { int n = ArraySize(a); ArrayResize(a, n + 1); ArrayResize(c, n + 1); a[n] = t; c[n] = k; }
 color DirSideColor(int d) { return d > 0 ? cDemandLine : (d < 0 ? cSupplyLine : cPopFg); }
 color WowColor() { return cWow; }
+// a DIRECTION row wrapped at word boundaries into lines of at most w characters (continuation lines indented)
+void DAddWrap(string &rw[], color &rc[], string txt, color c, int w)
+  {
+   string rest = txt; bool first = true;
+   while(StringLen(rest) > w)
+     {
+      int cut = -1;
+      for(int i = w; i > w / 2; i--) if(StringGetCharacter(rest, i) == ' ') { cut = i; break; }
+      if(cut < 0) cut = w;
+      DAdd(rw, rc, (first ? "" : "   ") + StringSubstr(rest, 0, cut), c);
+      rest = StringSubstr(rest, cut + 1); first = false;
+     }
+   DAdd(rw, rc, (first ? "" : "   ") + rest, c);
+  }
 void DrawDirBox()
   {
    ObjectsDeleteAll(0, "RFXV2_d");
    gDbX = 0; gDbY = 0; gDbW = 0; gDbH = 0;
-   if(!InpShowDirPanel || !gDirOk || !InpCompactPanel) return;
+   if(!InpShowDirPanel || !gDirOk || !InpCompactPanel || gPnlOff) return;
    string rw[]; color rc[];
+   string hd = gDirHead;
+   color dc = gDir > 0 ? cDemandLine : (gDir < 0 ? cSupplyLine : cPopHead);
    if(gDirOpen)
      {
-      for(int r = 0; r < drN; r++) DAdd(rw, rc, DirRowLine(r), drRow[r].ok ? DirSideColor(DirRowSide(r)) : cMuted);
-      for(int k = 0; k < 4; k++) if(gDirTxt[k] != "") DAdd(rw, rc, gDirTxt[k], cPopFg);
-      for(int k = 0; k < gWowN; k++) DAdd(rw, rc, gWowTxt[k], WowColor());
+      if(StringLen(hd) > 28)                                              // 2.21: a long reading goes under a short header, wrapped
+        {
+         string rest = hd;
+         if(StringFind(rest, "DIRECTION: ") == 0) rest = StringSubstr(rest, 11);
+         hd = "DIRECTION";
+         DAddWrap(rw, rc, rest, dc, PNL_WRAP);
+        }
+      for(int r = 0; r < drN; r++) DAddWrap(rw, rc, DirRowLine(r), drRow[r].ok ? DirSideColor(DirRowSide(r)) : cMuted, PNL_WRAP);
+      for(int k = 0; k < 4; k++) if(!PnlEmpty(gDirTxt[k])) DAddWrap(rw, rc, gDirTxt[k], cPopFg, PNL_WRAP);   // 2.21: "TARGET: -" and empty rows are dropped
+      for(int k = 0; k < gWowN; k++) DAddWrap(rw, rc, gWowTxt[k], WowColor(), PNL_WRAP);
      }
+   else if(StringLen(hd) > 28) hd = StringSubstr(hd, 0, 25) + "...";
    int n = ArraySize(rw);
-   string head = gDirHead + (gDirOpen ? "   [-]" : "   [+]");
-   int bw = StringLen(head) * 7 + 22;
-   for(int i = 0; i < n; i++) bw = MathMax(bw, StringLen(rw[i]) * 6 + 22);
-   int x0 = PanelX(bw), y0 = gPanW > 0 ? gPanY + gPanH + 4 : 22, bh = 22 + 14 * n + (n > 0 ? 6 : 0);
+   string head = hd + (gDirOpen ? "   [-]" : "   [+]");
+   int bw = PNL_W;
+   int x0 = PanelX(bw), y0 = gPanW > 0 ? gPanY + gPanH + 4 : 22, bh = 20 + PNL_ROW * n + (n > 0 ? 6 : 0);
    string tip = "Top-down Direction (display only; the zone notes still use the v1 bias unless InpBiasSource = 1). Click the header to collapse / expand.";
    Box("RFXV2_dbg", x0, y0, bw, bh, cPopBg, cPopBorder); SeeThru("RFXV2_dbg");
    ObjectSetString(0, "RFXV2_dbg", OBJPROP_TOOLTIP, tip);
-   Lbl("RFXV2_dh", x0 + 8, y0 + 4, head, gDir > 0 ? cDemandLine : (gDir < 0 ? cSupplyLine : cPopHead), "Arial Bold", 9);
+   Lbl("RFXV2_dh", x0 + 8, y0 + 4, head, dc, "Arial Bold", 8);
    ObjectSetString(0, "RFXV2_dh", OBJPROP_TOOLTIP, tip);
    ObjectSetInteger(0, "RFXV2_dh", OBJPROP_ZORDER, 10);
    for(int i = 0; i < n; i++)
      {
       string nm = "RFXV2_dr" + IntegerToString(i);
-      Lbl(nm, x0 + 8, y0 + 22 + 14 * i, rw[i], rc[i], "Arial", 8);
+      Lbl(nm, x0 + 8, y0 + 20 + PNL_ROW * i, rw[i], rc[i], "Arial", 8);
       ObjectSetString(0, nm, OBJPROP_TOOLTIP, tip);
      }
    NoSelect("RFXV2_d");
@@ -1846,6 +2205,7 @@ void V2DrawTag(int k)
   {
    string t = V2TagText(k);
    if(t == "") return;
+   if(!TagFree(zT1[k], zProx[k], t)) return;                         // 2.21: never stacked on another tag
    string nm = V2TagName(k);
    bool mute = zLens[k].ok && zLens[k].vcode <= 1;                   // X or C
    Txt(nm, zT1[k], zProx[k], t, mute ? cMuted : cTag, 7, zDir[k] > 0 ? ANCHOR_LEFT_UPPER : ANCHOR_LEFT_LOWER);   // proximal side, inside the zone
@@ -2685,6 +3045,7 @@ void BotNotes()
       ObjectSetInteger(0, nm, OBJPROP_FONTSIZE, 8);
       ObjectSetInteger(0, nm, OBJPROP_COLOR, i == 0 ? cPlanEntry : cPopFg);
       ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
+      LblHook(nm);                                                   // 2.21: LIMIT / SL / TP order notes follow the Labels button
      }
   }
 

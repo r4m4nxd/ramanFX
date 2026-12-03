@@ -51,15 +51,15 @@ export const TOOLS: Tool[] = [
     ],
   },
   {
-    id: 'zv5', platform: 'mt5', name: 'ZoneVision', version: '2.16', kind: 'Indicator',
-    purpose: '2.16: MY RULES (input \'My rules\', on by default) - the same zones and trend lines as BotView: a zone is the whole pause before the move and is broken by a wick; trend lines join two real pivots read off the closes and stay until a candle closes beyond them. Switch it off for the older zones / lines. Draws the zones, trendlines, Direction box and mentor grades exactly as the ZoneBot sees them. 2.15: the owner\'s teaching - trend lines between REAL pivots (ends of real corrections), red dashed momentum lines, impulse / correction per TF; 2.14: trend lines: owner\'s structure method; ARRIVAL zones with weak zones, realignment area, stop rule, TP / ceiling and lower-TF confirmation + alerts, the same engine as the Telegram bot. Never trades.',
+    id: 'zv5', platform: 'mt5', name: 'ZoneVision', version: '2.22', kind: 'Indicator',
+    purpose: '2.22: MY RULES (input \'My rules\', on by default) - the same zones and trend lines as BotView: a zone is the whole pause before the move and is broken by a wick; trend lines join two real pivots read off the closes and stay until a candle closes beyond them. Switch it off for the 2.21 structure-model lines and zone filter. 2.16 - 2.21: the structure model (STRUCTURE / DIRECTION lines, realignment target), Panels and Dots buttons. Draws the zones, trendlines, Direction box and mentor grades exactly as the ZoneBot sees them. 2.15: the owner\'s teaching - trend lines between REAL pivots (ends of real corrections), red dashed momentum lines, impulse / correction per TF; 2.14: trend lines: owner\'s structure method; ARRIVAL zones with weak zones, realignment area, stop rule, TP / ceiling and lower-TF confirmation + alerts, the same engine as the Telegram bot. Never trades.',
     files: [{ file: 'RamanFX_ZoneVision.mq5' }, { file: 'RFX_ZoneCore.mqh', note: 'shared core, same folder' }],
     install: [
       'MT5: File → Open Data Folder → MQL5 → Indicators.',
       'Put RamanFX_ZoneVision.mq5 and RFX_ZoneCore.mqh in that same folder.',
       mt5Compile,
       'Drag it onto a chart → Inputs → Load → pick a template (Raja first).',
-      'Updating to 2.16: copy BOTH files again (the core changed), compile, re-attach.',
+      'Updating to 2.22: copy BOTH files again (the core changed), compile, re-attach. ZoneBot 1.67 uses the same core file.',
       "2.15: the owner's teaching (Train page marks): REAL pivots = the end of a real correction (back ~38-50% of the impulse or to the base that started it; dots on the chart), trend lines between them (the extreme is pivot 1 unless an impulse leaves it; kept until a close beyond it, re-anchored while the structure continues), red dashed MOMENTUM line out of an impulse, and a bottom-left STRUCTURE line: impulse / correction per TF top-down with where correction trades end. Inputs InpRealLines / InpRealPivots / InpRealPhase / InpRealRC (off = the 2.14 lines).",
       "2.14: trend lines: owner's structure method (the top is not a pivot; first lower high after it -> tangent over the later lower highs, clean anchors; kept until a candle closes beyond it, then faint up to the break).",
     ],
@@ -119,6 +119,18 @@ export const TOOLS: Tool[] = [
       },
     ],
     guide: { to: '/bot-guide', label: 'Bot guide' },
+  },
+  {
+    id: 'chanmid5', platform: 'mt5', name: 'ChannelMid', version: '1.01', kind: 'Indicator',
+    purpose: 'Adds a dotted 50% line inside every channel you draw with the MT5 Equidistant Channel tool, and keeps it in place when you move, stretch or delete the channel. Display only.',
+    files: [{ file: 'RamanFX_ChannelMid.mq5' }],
+    install: ['MT5: File → Open Data Folder → MQL5 → Indicators.', 'Put RamanFX_ChannelMid.mq5 there.', mt5Compile, 'Drag it onto a chart, then draw a channel.'],
+  },
+  {
+    id: 'drawreader5', platform: 'mt5', name: 'DrawReader', version: '1.02', kind: 'Indicator',
+    purpose: 'You draw the zones (rectangles) and trend lines; it measures each one and writes a short note next to it (edges on wick or body, base, pattern, tests, breaks, candles cut, touches) and saves your drawings and the candles as CSV files.',
+    files: [{ file: 'RamanFX_DrawReader.mq5' }],
+    install: ['MT5: File → Open Data Folder → MQL5 → Indicators.', 'Put RamanFX_DrawReader.mq5 there.', mt5Compile, 'Drag it onto a chart and draw.'],
   },
   {
     id: 'exc5', platform: 'mt5', name: 'Excursions', version: '2.00', kind: 'Script',
