@@ -17,7 +17,8 @@
 // The tunable parameters are in ZV (one place; the owner trains them later).
 // Index convention as zonecore.ts Series: shift 0 = the phantom forming bar, 1 = the newest closed bar, larger = older
 // (MQL index semantics). Pure.
-import { Series, type ZBar } from './zonecore.ts';
+import { RULE, Series, type ZBar } from './zonecore.ts';
+import { lcLines } from './ownercore.ts';
 
 // The trend-line rule's tunable parameters, in ONE place (the owner trains them later; keep the ports in step:
 // zvtrend.py ZV, RFX_ZoneCore.mqh RX_* / ZoneVision Inp*, the Pine RX_* constants). swing / lookback / tlHistory =
@@ -33,6 +34,7 @@ export interface ZvLine {
   pa: number; pb: number;      // the pivots' low (up) / high (down)
   cuts: number;                // candles between the anchors cut by more than 0.05 ATR
   brokenAt?: number;           // shift of the first full closed candle beyond the line (-1 / absent = live)
+  mom?: boolean;               // the owner's momentum line (ownercore: the top -> the first lower peak): drawn red
 }
 export interface ZvResult {
   pivots: ZvPivot[]; up: ZvLine | null; dn: ZvLine | null; why: { up: string; dn: string };
@@ -233,10 +235,13 @@ export function zvTouches(S: Series, t: ZvLine): number {
 
 // ---- chart panels -----------------------------------------------------------------------------------------------------
 export interface CBar { t: string; o: number; h: number; l: number; c: number }
-/** A line the scanner published for a TF. Accepted for compatibility, no longer drawn (the scanners' rule). */
-export interface PubLine { dir: number; p: number; s: number; n: number; t: string; touches?: number; x?: boolean }
+/** A line the scanner published for a TF: p = its price on the newest closed bar (t), s = change per bar, n = bars back
+ *  to the older pivot, x = broken (xt = the candle that closed beyond it). TlSeries.own = true marks the owner's
+ *  line-chart lines the FX scan publishes for the BotViews (mt5.lines): drawn as they are, since the scan reads them
+ *  on its full history while a published chart holds ~80 candles. The older scanners' lines ('tls') are not drawn. */
+export interface PubLine { dir: number; p: number; s: number; n: number; t: string; touches?: number; x?: boolean; xt?: string }
 /** One timeframe's bars as the chart has them (oldest first); forming = the last bar is still forming. */
-export interface TlSeries { tf: string; bars: CBar[]; forming: boolean; pub?: PubLine[] }
+export interface TlSeries { tf: string; bars: CBar[]; forming: boolean; pub?: PubLine[]; own?: boolean }
 /** A trendline to draw: pts = [drawn bar index (bar centres 0 .. n-1, edges -0.5 / n-0.5), price]; always 2 points
  *  (straight in the panel's bar-index space). crossed is always false (broken lines carry `broken`). */
 export interface ChartTl {
@@ -250,11 +255,11 @@ export interface ChartTl {
 const tms = (t: string) => Date.parse(t.length >= 16 ? `${t.slice(0, 16)}:00Z` : `${t.slice(0, 10)}T00:00:00Z`);
 const toZ = (b: CBar[]): ZBar[] => b.map(r => ({ d: r.t, o: r.o, h: r.h, l: r.l, c: r.c }));
 const closedOf = (s: TlSeries) => (s.forming ? s.bars.slice(0, -1) : s.bars);
-/** zvLines on a TlSeries' closed bars. */
+/** The lines on a TlSeries' closed bars: the owner's line-chart lines (ownercore.lcLines), or zvLines when zonecore.RULE.owner is off. */
 export function seriesLines(s: TlSeries, price: number) {
   const closed = closedOf(s);
   const S = new Series(toZ(closed), price, s.tf);
-  const out = { S, r: zvLines(S), nClosed: closed.length };
+  const out = { S, r: RULE.owner ? lcLines(S) : zvLines(S), nClosed: closed.length };
   return out;
 }
 
@@ -321,6 +326,45 @@ export function htfBarIndex(B: CBar[], HB: CBar[], hi: number, d: number): numbe
   return startKf - (kf - hi) * med + (med - 1) / 2;
 }
 
+/** The published owner lines (PubLine, TlSeries.own) of a panel: this TF's live and broken lines, and the next higher
+ *  TF's live ones placed on this panel's bars. */
+function pubTrendlines(own: TlSeries, B: CBar[], i0: number, nD: number, lo: number, hi: number, higher: TlSeries | null, max: number): ChartTl[] {
+  const t16 = (t: string) => (t.length >= 16 ? t.slice(0, 16) : `${t.slice(0, 10)}T00:00`);
+  const idx = (bars: CBar[], t: string | undefined, dflt: number) => { if (!t) return dflt; const k = bars.findIndex(b => t16(b.t) === t16(t)); return k < 0 ? dflt : k; };
+  const live: ChartTl[] = [], broken: ChartTl[] = [];
+  const last = B.length - 1 - (own.forming ? 1 : 0);
+  for (const L of own.pub ?? []) {
+    const kb = idx(B, L.t, last) - i0, ka = kb - L.n, pa = L.p - L.s * L.n;
+    if (!(L.n > 0)) continue;
+    if (L.x) {
+      const ke = Math.min(nD - 0.5, idx(B, L.xt, -1) - i0 + 0.5), ks = Math.max(-0.5, ka);
+      if (!L.xt || ke <= ks) continue;
+      const pts: [number, number][] = [[ks, pa + L.s * (ks - ka)], [ke, pa + L.s * (ke - ka)]];
+      if (enters(pts, lo, hi)) broken.push({ tf: own.tf, htf: false, dir: L.dir, touches: L.touches ?? 0, crossed: false, pts, anchors: [[ka, pa], [kb, L.p]], kind: 'trend', broken: true });
+    } else {
+      const pts = segment(ka, pa, kb, L.p, nD);
+      if (pts.length && enters(pts, lo, hi)) live.push({ tf: own.tf, htf: false, dir: L.dir, touches: L.touches ?? 0, crossed: false, pts, anchors: [[ka, pa], [kb, L.p]], kind: 'trend' });
+    }
+  }
+  const out = [...live.slice(0, max), ...broken.slice(0, max)];
+  if (higher?.pub && higher.bars.length >= 2) {
+    const HB = higher.bars, hl = HB.length - 1 - (higher.forming ? 1 : 0), got: ChartTl[] = [];
+    for (const L of higher.pub) {
+      if (L.x || !(L.n > 0)) continue;
+      const hb = idx(HB, L.t, hl), ib = htfBarIndex(B, HB, hb, L.dir);
+      // the older pivot is often before this panel's first candle: any older point of the line the panel does cover
+      let ha = Math.max(hb - L.n, 0), ia = htfBarIndex(B, HB, ha, L.dir);
+      while (ia == null && ha < hb - 1) ia = htfBarIndex(B, HB, ++ha, L.dir);
+      if (ia == null || ib == null || !(ib > ia)) continue;
+      const pa = L.p - L.s * (hb - ha);
+      const pts = segment(ia - i0, pa, ib - i0, L.p, nD);
+      if (pts.length && enters(pts, lo, hi) && got.length < max) got.push({ tf: higher.tf, htf: true, dir: L.dir, touches: L.touches ?? 0, crossed: false, pts, anchors: [[ia - i0, pa], [ib - i0, L.p]], kind: 'trend' });
+    }
+    out.push(...got);
+  }
+  return out;
+}
+
 /**
  * The trendlines of one chart panel: this TF's up / down line (zvLines) from its older anchor to the right edge, and the
  * next higher TF's up / down line (computed on the HTF bars) placed on this panel's bars (htfBarIndex for each anchor)
@@ -333,6 +377,7 @@ export function panelTrendlines(own: TlSeries, nDrawn: number, price: number, hi
   const B = own.bars, nD = Math.min(nDrawn, B.length), i0 = B.length - nD;
   if (nD < 2) return [];
   const [lo, hi] = rangeOf(B.slice(i0));
+  if (RULE.owner && own.own && own.pub) return pubTrendlines(own, B, i0, nD, lo, hi, higher, max);
   const mine: ChartTl[] = [];
   const { S, r, nClosed } = seriesLines(own, price);
   const tol = Math.max(0.015 * (hi - lo), 0.5 * zvAtr(S)(1));
@@ -340,7 +385,7 @@ export function panelTrendlines(own: TlSeries, nDrawn: number, price: number, hi
     if (!t) continue;
     const ka = nClosed - t.a - i0, kb = nClosed - t.b - i0;
     const pts = segment(ka, t.pa, kb, t.pb, nD);
-    if (pts.length && enters(pts, lo, hi)) mine.push({ tf: own.tf, htf: false, dir: t.dir, touches: zvTouches(S, t), crossed: false, pts, anchors: [[ka, t.pa], [kb, t.pb]], kind: 'trend' });
+    if (pts.length && enters(pts, lo, hi)) mine.push({ tf: own.tf, htf: false, dir: t.dir, touches: zvTouches(S, t), crossed: false, pts, anchors: [[ka, t.pa], [kb, t.pb]], kind: t.mom ? 'momentum' : 'trend' });
   }
   const out = mine.slice(0, max);
   for (const t of [r.dnX, r.upX]) {       // broken lines (information: a possible trend change), own TF only

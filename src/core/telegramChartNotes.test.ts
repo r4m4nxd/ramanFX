@@ -194,7 +194,7 @@ describe('verdict', () => {
   it('BABA chart model carries the verdict', async () => {
     const m = (await chartData('BABA', 'Q', babaCtx()))!.model;
     // the image's compact line: no zone prices (the panel headers have them), no '(trend line)'
-    expect(m.verdict).toMatch(/^Price 3\.\d% above W1 demand, inside 3M demand · D1 downtrend/);   // the D1 down line Aug 20 -> Sep 22
+    expect(m.verdict).toMatch(/^Price 3\.\d% above W1 demand, inside 3M demand · D1 momentum down/);   // the owner's line: the top -> the one lower peak so far
     expect(m.verdict.length).toBeLessThanOrEqual(VERDICT_MAX);
     expect(textW(m.verdict, 24)).toBeLessThanOrEqual(1280 - 32);   // one line
   });

@@ -268,11 +268,13 @@ describe('telegram bot', () => {
     expect(one).toMatch(/class="ztag (demand|supply)[^"]*"><rect[^>]*\/><text[^>]*>\d\.\d+/);   // a zone's prices: a gutter tag, no in-plot label
   });
 
-  it('chart trendlines (ZoneVision two-pivot rule, zvTrend.ts): own TF lilac / red momentum + next higher TF gold dots, <= 2 + 2 per panel; published scanner tls ignored', async () => {
+  it("chart trendlines (the owner's line-chart rule): the lines the scan published for the BotViews (mt5.lines), own TF lilac + next higher TF gold dots, <= 2 + 2 per panel; the older scanners' tls ignored", async () => {
     const shard = read('public/fx/d/major.json');
     const eu = shard.instruments.EURUSD;
     const h4 = eu.bars.H4 as [string, number, number, number, number][];
     const last = h4[h4.length - 1];
+    eu.mt5 = { zones: [], lines: [{ tf: 'H4', dir: -1, p: last[2] + 0.0002, s: -0.00002, n: 120, t: last[0] },
+      { tf: 'H4', dir: 1, p: last[3], s: 0.0001, n: 60, t: last[0], x: 1, xt: h4[h4.length - 20][0] }] };
     const plain = ctx(undefined, { 'fx/d/major.json': JSON.parse(JSON.stringify(shard)) });
     eu.tls = { H4: [{ dir: -1, p: last[2] + 0.002, s: -0.0001, n: 40, t: last[0], touches: 2, x: false }], D1: [], W1: [], MN: [] };
     const c = ctx(undefined, { 'fx/d/major.json': shard });
@@ -283,7 +285,10 @@ describe('telegram bot', () => {
       if (m[1] === 'ltf') expect(m[0]).toMatch(/stroke="#C4B5FD"/);
       if (m[1] === 'mom') expect(m[0]).toMatch(/stroke="#F87171"[^>]*stroke-dasharray="9 7"/);
     }
-    expect(q).toMatch(/class="tl (ltf|mom) /);
+    expect(q).toMatch(/class="tl ltf /);
+    const ps = (await chartData('EURUSD', 'QH4', c))!.model.panels;
+    expect(ps.find(p => p.tf === 'H4')!.tls!.map(t => [t.dir, !!t.broken, t.htf])).toEqual([[-1, false, false], [1, true, false]]);   // live + broken (stops at its break)
+    expect(ps.find(p => p.tf === 'H1')?.tls?.some(t => t.htf && t.tf === 'H4' && t.dir < 0) ?? true).toBe(true);                      // the 4H line on the 1H panel
     for (const p of (await chartData('EURUSD', 'Q', c))!.model.panels) {
       expect((p.tls ?? []).filter(t => !t.htf).length).toBeLessThanOrEqual(2);
       expect((p.tls ?? []).filter(t => t.htf).length).toBeLessThanOrEqual(2);

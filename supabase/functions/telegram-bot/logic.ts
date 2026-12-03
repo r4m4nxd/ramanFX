@@ -9,7 +9,7 @@ import { bestQuote, buildIndex, lessonPath, mentorOf, search as askSearch, type 
 import { newsButton, newsText, symbolNews, withLatest, withTopHeadlines, loadHeadlines } from './news.ts';
 import { FOCUS_DEFAULT, MAX_FOCUS, MAX_ALERTS, MAX_WATCH, parseDuration, parsePrice, parseQuiet, parseTap, type Alert, type Prefs, type PrefsStore } from './prefs.ts';
 import { aggregate, monthKey, quarterKey, tfLabel, weekKey, type ArrTp, type Band, type Bar, type ChartModel, type Panel, type TLine } from './chart.ts';
-import { FX_PARAMS, fxZonesOf, nextBusinessDay, RAJA, Series, stockZonesOf, tfZonesOf, type LiveZone, type ZBar } from './zonecore.ts';
+import { FX_PARAMS, fxZonesOf, nextBusinessDay, OWNER_FX, OWNER_STOCK, RAJA, RULE, Series, stockZonesOf, tfZonesOf, type LiveZone, type ZBar } from './zonecore.ts';
 import { arrivalTf, CONFIRM_TF, HIGHER_TF, stockSpread, type ArrivalTf, type ArrZone } from './arrival.ts';
 import { panelTrendlines, panelZigzag, ZV_DEBUG, type PubLine, type TlSeries } from './zvTrend.ts';
 import { arrivalLine, atrPct, isWide, nestNote, refineOf, verdict } from './chartnotes.ts';
@@ -639,7 +639,8 @@ function zoneStatus(pl: ReturnType<typeof placement>, side: string, extra: strin
 // ---- live data (live.ts candles at request time + zonecore.ts zones) -----------------------------------------------
 export const LIVE_HINT = '(live data needs OANDA/Alpaca keys in Supabase)';
 const LIVE_DOWN = '(live data did not load just now: latest scan shown)';
-export interface LiveView { at: number; price: number; zones: LiveZone[]; fx?: LiveFx; st?: LiveStock; feed: string }
+/** zones = the scanners' rule (the /zones list, matched to the scan's signals); oz = the owner's zones (the chart). */
+export interface LiveView { at: number; price: number; zones: LiveZone[]; oz: LiveZone[]; fx?: LiveFx; st?: LiveStock; feed: string }
 const liveMemo = new WeakMap<object, LiveView>();
 /** Live candles + zones computed on them (cached with the candles); null = no keys or the fetch failed. */
 export async function liveFor(r: Resolved, ctx: Ctx, digits: number): Promise<LiveView | null> {
@@ -651,7 +652,7 @@ export async function liveFor(r: Resolved, ctx: Ctx, digits: number): Promise<Li
       let v = liveMemo.get(d);
       if (!v) {
         const pip = num(r.row.pip) ?? (digits >= 4 ? 1e-4 : 0.01);
-        v = { at: d.at, price: d.price, zones: fxZonesOf(d.closed, pip, digits, d.price), fx: d, feed: d.feed };
+        v = { at: d.at, price: d.price, zones: fxZonesOf(d.closed, pip, digits, d.price), oz: fxZonesOf(d.closed, pip, digits, d.price, OWNER_FX), fx: d, feed: d.feed };
         liveMemo.set(d, v);
       }
       return v;
@@ -660,7 +661,7 @@ export async function liveFor(r: Resolved, ctx: Ctx, digits: number): Promise<Li
     const d = await ctx.live.stock(String(r.sym));
     if (!d) return null;
     let v = liveMemo.get(d);
-    if (!v) { v = { at: d.at, price: d.price, zones: stockZonesOf(d.daily, d.price), st: d, feed: d.feed }; liveMemo.set(d, v); }
+    if (!v) { v = { at: d.at, price: d.price, zones: stockZonesOf(d.daily, d.price), oz: stockZonesOf(d.daily, d.price, OWNER_STOCK), st: d, feed: d.feed }; liveMemo.set(d, v); }
     return v;
   } catch (e) { console.log(JSON.stringify({ ev: 'live_error', market: r.market, err: String((e as Error)?.name ?? e).slice(0, 40) })); return null; }
 }
@@ -1171,9 +1172,18 @@ export const SHORT_HISTORY = 12;
 /** Trendline inputs of a chart: per TF whether its last bar is still forming (TFs absent = no lines), and the next
  *  higher TF whose lines each panel also draws (gold dots); pub = the scanner's published lines per TF ('tls'): passed
  *  through but not drawn (the chart draws the ZoneVision rule, zvTrend.ts, on the chart's own bars). */
-export interface TlSrc { forming: Record<string, boolean>; htf: Record<string, string | null>; pub?: Record<string, unknown>; market?: 'fx' | 'stock'; spread?: number }
+export interface TlSrc { forming: Record<string, boolean>; htf: Record<string, string | null>; pub?: Record<string, unknown>; own?: boolean; market?: 'fx' | 'stock'; spread?: number }
 const pubLines = (v: unknown): PubLine[] | undefined => (Array.isArray(v) ? (v as J[]).filter(t => num(t?.p) != null && num(t?.s) != null && num(t?.n) != null && typeof t?.t === 'string')
-  .map(t => ({ dir: t.dir > 0 ? 1 : -1, p: t.p, s: t.s, n: t.n, t: t.t, touches: num(t.touches) ?? 0, x: !!t.x })) : undefined);
+  .map(t => ({ dir: t.dir > 0 ? 1 : -1, p: t.p, s: t.s, n: t.n, t: t.t, touches: num(t.touches) ?? 0, x: !!t.x, ...(typeof t.xt === 'string' ? { xt: t.xt } : {}) })) : undefined);
+/** The owner's lines the FX scan publishes for the BotViews (mt5.lines), per timeframe; null = none published. */
+const ownerPub = (d: J): Record<string, unknown> | null => {
+  const ls = arr(obj(d.mt5).lines);
+  if (!ls.length) return null;
+  const out: Record<string, unknown[]> = {};
+  for (const t of ls) if (typeof t?.tf === 'string') (out[t.tf] ??= []).push(t);
+  for (const t of FX_TFS) out[t] ??= [];
+  return out;
+};
 const FX_HTF: Record<string, string | null> = { M15: 'H1', H1: 'H4', H4: 'D1', D1: 'W1', W1: 'MN', MN: '3M' };
 const STOCK_HTF: Record<string, string | null> = { M15: 'H1', H1: 'H4', H4: 'D1', D1: 'W1', W1: 'MN', MN: '3M', '3M': null };
 /** A stock bar built from daily bars is still forming unless its period ended with the newest daily bar. */
@@ -1248,7 +1258,7 @@ function arrivalReader(bars: Record<string, Bar[]>, price: number, tl?: TlSrc): 
         const own = closed(ztf);
         // the stop rule's spread floor: FX = the shard's typical spread (spread_pips x pip), stocks = 5 bps of the price
         const spread = tl.market === 'fx' ? tl.spread ?? 0 : stockSpread(price);
-        if (own) r = { a: arrivalTf(own, ztf, price, tl.market === 'fx' ? FX_PARAMS : RAJA, closed(HIGHER_TF[ztf] ?? null), closed(CONFIRM_TF[ztf] ?? null), HIGHER_TF[ztf] ?? null, CONFIRM_TF[ztf] ?? null, spread), T: k => own[own.length - k]?.d ?? '', I: k => own.length - k };
+        if (own) r = { a: arrivalTf(own, ztf, price, tl.market === 'fx' ? (RULE.owner ? OWNER_FX : FX_PARAMS) : RULE.owner ? OWNER_STOCK : RAJA, closed(HIGHER_TF[ztf] ?? null), closed(CONFIRM_TF[ztf] ?? null), HIGHER_TF[ztf] ?? null, CONFIRM_TF[ztf] ?? null, spread), T: k => own[own.length - k]?.d ?? '', I: k => own.length - k };
       } catch (e) { console.log(JSON.stringify({ ev: 'arrival_error', tf: ztf, err: String((e as Error)?.message ?? e).slice(0, 60) })); }
       memo.set(ztf, r);
     }
@@ -1324,7 +1334,7 @@ export function buildPanels(tfs: string[], bars: Record<string, Bar[]>, zones: Z
     const header = key ? `${ztf !== tf ? `${tfLabel(ztf)} ` : ''}${key.side} ${fmt(key.prox)}–${fmt(key.dist)} · ${zoneStatus(placement(price, key.prox, key.dist), key.side, '')}` : 'no zone in view';
     const lines = sig && sig.tf === tf ? { entry: sig.entry, stop: sig.stop, target: sig.target, kind: sig.kind } : null;
     const shown = (bars[tf] ?? []).slice(layout === 'quad' ? -60 : -90);
-    const ser = (t: string): TlSeries | null => (tl && tl.forming[t] != null && bars[t]?.length ? { tf: t, bars: bars[t], forming: tl.forming[t], pub: pubLines(tl.pub?.[t]) } : null);
+    const ser = (t: string): TlSeries | null => (tl && tl.forming[t] != null && bars[t]?.length ? { tf: t, bars: bars[t], forming: tl.forming[t], pub: pubLines(tl.pub?.[t]), own: !!tl.own } : null);
     const mine = ser(tf), up = tl?.htf[tf], hs = up ? ser(up) : null;
     let tls: TLine[] = [];
     try { tls = mine ? panelTrendlines(mine, shown.length, price, hs, 2) : []; } catch (e) { console.log(JSON.stringify({ ev: 'tl_error', tf, err: String((e as Error)?.message ?? e).slice(0, 60) })); }
@@ -1427,8 +1437,12 @@ export async function chartData(q: string, view: string, ctx: Ctx): Promise<Char
     forming['3M'] = forming.MN || Number(lastMn.slice(5, 7)) % 3 !== 0;
     const digits0 = digitsOf(d.digits != null ? d : hit.row);
     // the 15m view (live only): its own zones on the 15m candles, the scanners' filters (zonecore.tfZonesOf)
-    const m15 = view === 'M15' && lv?.fx?.closed.M15?.length ? tfZonesOf(lv.fx.closed.M15, 'M15', digits0, price) : [];
-    const zones = withBase(lv ? zoneList([...lv.zones, ...m15], true) : zoneList([...arr(d.zones), ...arr(d.hits)], true), bars);
+    const m15 = view === 'M15' && lv?.fx?.closed.M15?.length ? tfZonesOf(lv.fx.closed.M15, 'M15', digits0, price, RULE.owner ? OWNER_FX : FX_PARAMS) : [];
+    // the chart draws the owner's zones: live = computed on the live candles; the scan's data = the ones it published
+    // for the BotViews (mt5.zones), else (an older shard) the scan's own list
+    const pubOz = RULE.owner ? arr(obj(d.mt5).zones) : [];
+    const op = RULE.owner ? ownerPub(d) : null;
+    const zones = withBase(lv ? (RULE.owner ? zoneList([...lv.oz, ...m15]) : zoneList([...lv.zones, ...m15], true)) : pubOz.length ? zoneList(pubOz) : zoneList([...arr(d.zones), ...arr(d.hits)], true), bars);
     const s = fxSetups(fx).find(x => x.sym === hit.sym);
     const near = arr(d.hits).filter(h => h.section !== 'left').sort((a, z) => (num(a.pips) ?? 1e9) - (num(z.pips) ?? 1e9))[0];
     const rel = s?.tf ?? near?.tf ?? null;
@@ -1440,7 +1454,7 @@ export async function chartData(q: string, view: string, ctx: Ctx): Promise<Char
     const t = parseUtc(fx.h1_close_utc ?? fx.generated);
     const when = chartWhen('fx', ctx.now, { px: price.toFixed(digits), live: !!lv, scanAt: t, crypto: hit.row.cls === 'crypto' || hit.row.k === 'crypto' });
     return { market: 'fx', sym: hit.sym, view, v: lv ? liveVersion(lv) : String(fx.generated ?? '').replace(/[^0-9]/g, '').slice(0, 14), when, live: !!lv, note: liveNote(hit, ctx, lv),
-      model: withVerdict({ sym: hit.sym, digits, price, layout, title: `${hit.sym} · ${when}`, panels: withBaseX(withForming2(buildPanels(tfs, bars, zones, price, digits, sig, layout, t => t, { forming, htf: FX_HTF, pub: lv ? undefined : obj(d.tls), market: 'fx', spread: (num(d.spread_pips) ?? 0) * (num(d.pip) ?? 0) }), forming), bars) }, zones, 'fx', sig) };
+      model: withVerdict({ sym: hit.sym, digits, price, layout, title: `${hit.sym} · ${when}`, panels: withBaseX(withForming2(buildPanels(tfs, bars, zones, price, digits, sig, layout, t => t, { forming, htf: FX_HTF, pub: lv ? undefined : op ?? obj(d.tls), own: !lv && !!op, market: 'fx', spread: (num(d.spread_pips) ?? 0) * (num(d.pip) ?? 0) }), forming), bars) }, zones, 'fx', sig) };
   }
   const [sh, st] = [obj(await ctx.load(`scanner/t/${hit.row.k}.json`)), obj(await ctx.load('scanner/latest.json'))];
   const d = obj(obj(sh.tickers)[hit.sym]);
@@ -1471,7 +1485,9 @@ export async function chartData(q: string, view: string, ctx: Ctx): Promise<Char
   const layout = isQuad(view) ? 'quad' : 'single';
   const lastDay = lv?.st ? (lv.st.partial?.d ?? lv.st.daily[lv.st.daily.length - 1]?.d) : d.date ? String(d.date) : undefined;
   const when = chartWhen('stock', ctx.now, { px: price.toFixed(2), live: !!lv, lastDay, sessionToday: lv?.st ? !!lv.st.partial || lastDay === isoDay(ctx.now, NY) : undefined });
-  const zones = withBase(zoneList(lv ? lv.zones : arr(d.zones), true), bars);
+  // the owner's zones on the live candles (every session since 2016); the scan's data keeps the scan's zones (its
+  // shard holds too few candles to detect on)
+  const zones = withBase(lv && RULE.owner ? zoneList(lv.oz) : zoneList(lv ? lv.zones : arr(d.zones), true), bars);
   return { market: 'stock', sym: hit.sym, view, v: lv ? liveVersion(lv) : String(st.generated_at ?? '').replace(/[^0-9]/g, '').slice(0, 14), when, live: !!lv, note: liveNote(hit, ctx, lv),
     model: withVerdict({ sym: hit.sym, digits: 2, price, layout, title: `${hit.sym} · ${when}`,
       panels: withBaseX(withForming2(buildPanels(tfs, bars, zones, price, 2, sig, layout, stockZoneTf, { forming, htf: STOCK_HTF, pub: lv ? undefined : obj(d.tls), market: 'stock' }), forming), bars) }, zones, 'stock', sig, stockZoneTf) };

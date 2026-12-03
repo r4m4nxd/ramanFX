@@ -61,8 +61,12 @@
 //   phantom) holds > max_base + 4 bars; a leg-out with < 10 older closed bars has no line; HTF readings need >= 10
 //   closed HTF bars, LTF ones >= 20. Every sort is stable (ties keep detect order: older departure first).
 // Pure (no Deno, no network).
-import { detect, Series, type Zone, type ZBar, type ZParams } from './zonecore.ts';
+import { Series, zonesIn, type Zone, type ZBar, type ZParams } from './zonecore.ts';
 import { zvAt, zvLines, zvPivots, ZV, type ZvLine } from './zvTrend.ts';
+import { lcLines } from './ownercore.ts';
+
+/** The trend lines by the params' rule: the owner's line-chart lines (p.owner) or zvLines. */
+const linesIn = (S: Series, p: ZParams) => (p.owner ? lcLines(S) : zvLines(S));
 
 /** Confirmation TF per TF (owner: H4 -> 15m, D1 -> 1H, W1 -> H4, MN -> D1, 3M -> W1; H1 -> 15m). */
 export const CONFIRM_TF: Record<string, string> = { H1: 'M15', H4: 'M15', D1: 'H1', W1: 'H4', MN: 'D1', '3M': 'W1' };
@@ -122,7 +126,7 @@ const lineOf = (S: Series, t: ZvLine, off: number): ArrLine => ({ dir: t.dir, a:
 /** Every arrival zone of one TF (closed bars oldest first), newest first. */
 export function arrivals(bars: ZBar[], tf: string, p: ZParams): { S: Series; zones: Zone[]; arrivals: Arrival[] } {
   const S = new Series(bars, bars.length ? bars[bars.length - 1].c : 0, tf);
-  const zones = S.n > p.max_base + 4 ? detect(S, p) : [];
+  const zones = S.n > p.max_base + 4 ? zonesIn(S, p) : [];
   const out: Arrival[] = [];
   const n = bars.length;
   for (const z of zones) {
@@ -132,7 +136,7 @@ export function arrivals(bars: ZBar[], tf: string, p: ZParams): { S: Series; zon
     const older = bars.slice(0, n - L);   // shifts >= L + 1
     if (older.length < 2 * ZV.swing + 6) continue;
     const T = new Series(older, older[older.length - 1].c, tf);
-    const r = zvLines(T), t = d > 0 ? r.dn : r.up;
+    const r = linesIn(T, p), t = d > 0 ? r.dn : r.up;
     if (!t) continue;
     const cross = legs.find(j => (d > 0 ? S.C[j] > zvAt(t, j - L) : S.C[j] < zvAt(t, j - L)));
     if (cross == null) continue;
@@ -163,9 +167,9 @@ export function arrivalTf(bars: ZBar[], tf: string, price: number, p: ZParams, h
   let ceiling: number | null = null, lineNow: number | null = null, ceilingLine: ArrLine | null = null, H: Series | null = null, hz: Zone[] = [];
   if (htf && htfBars && htfBars.length >= 10) {
     H = new Series(htfBars, price, htf);
-    const t = d > 0 ? zvLines(H).dn : zvLines(H).up;
+    const hl = linesIn(H, p), t = d > 0 ? hl.dn : hl.up;
     if (t) { lineNow = zvAt(t, 0); ceilingLine = lineOf(H, t, 0); if (d > 0 ? lineNow > price : lineNow < price) ceiling = lineNow; }
-    hz = H.n > p.max_base + 4 ? detect(H, p) : [];
+    hz = H.n > p.max_base + 4 ? zonesIn(H, p) : [];
   }
   const beyond = (z: { prox: number; dist: number }) => (d > 0 ? lo(z) > price : hi(z) < price);
   const weakZ = A.zones.filter(z => z.dir === -d && !z.removed && z.legBar <= p.max_zone_age && (d > 0 ? hi(z) > price : lo(z) < price));

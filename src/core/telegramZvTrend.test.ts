@@ -4,10 +4,10 @@
 // valleys are known by hand, an independent brute-force check of the owner's definition, the BABA fixture as published
 // 2026-10-29 (tools/telegram_bot/parity/baba_2026-10-29.json), and the higher-TF projection being straight.
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { aggregate, renderSvg, weekKey, type Bar } from '../../supabase/functions/telegram-bot/chart';
 import { chartData, type Ctx } from '../../supabase/functions/telegram-bot/logic';
-import { Series } from '../../supabase/functions/telegram-bot/zonecore';
+import { RULE, Series } from '../../supabase/functions/telegram-bot/zonecore';
 import { htfBarIndex, panelTrendlines, zvAt, zvLines, zvPivots, type CBar } from '../../supabase/functions/telegram-bot/zvTrend';
 
 /** Bars along a path through (bar, price) points (linear in between): high = path + 0.5, low = path - 0.5. */
@@ -51,6 +51,11 @@ function realPivots(b: Bar[], sw = 2): { i: number; t: number }[] {
   }
   return out;
 }
+
+// These cases were built for the older scanners' rule (zonecore.detect + zvLines), which the MT / Pine arrival engines
+// still mirror; the owner's rule the charts draw now has its own parity test (telegramOwnerParity.test.ts).
+beforeAll(() => { RULE.owner = false; });
+afterAll(() => { RULE.owner = true; });
 
 describe('real peaks / valleys (owner: a peak is real once price made a new lower low after it)', () => {
   // up from 90 to a swing low at 85, P1 100, V1 80, P2 95, V2 75, P3 90, V3 70, ends at 72

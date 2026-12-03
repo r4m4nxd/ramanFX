@@ -10,15 +10,23 @@
 // Index convention kept from the Python (and the MQL before it): shift 0 = a phantom forming bar at the price,
 // 1 = the newest CLOSED bar, larger = older. Pure: no Deno, no network.
 
+import { detectOwner } from './ownercore.ts';
+
 export interface ZBar { d: string; o: number; h: number; l: number; c: number }
 export interface ZParams {
   min_leg_ratio: number; max_base: number; max_zone_atr: number; lookback: number; max_zone_age: number; emo_atr: number;
   removal_mode: number; base_strict?: boolean; emo_touch?: boolean;
+  owner?: boolean;   // the owner's zones and line-chart lines (ownercore.ts) instead of the older detector / zvLines
 }
 /** zones.RAJA (ZV_Template_Raja.set): the stock scanner's settings. */
 export const RAJA: ZParams = { min_leg_ratio: 1.2, max_base: 6, max_zone_atr: 1.5, lookback: 200, max_zone_age: 200, emo_atr: 3.0, removal_mode: 1 };
 /** fxcore.params(): RAJA + the stricter FX readings that change detection / tests (7+ candle base = no zone, news taps count). */
 export const FX_PARAMS: ZParams = { ...RAJA, base_strict: true, emo_touch: true };
+/** The owner's rules (ownercore.ts): what the bot's charts draw. */
+export const OWNER_FX: ZParams = { ...FX_PARAMS, owner: true };
+export const OWNER_STOCK: ZParams = { ...RAJA, owner: true };
+/** Which rule the bot's charts draw: the owner's (default) or the older scanners' rule (kept for its own tests). */
+export const RULE = { owner: true };
 const MIN_ROW_BARS: Record<string, number> = { '3M': 21, '6M': 16 };   // zones.MIN_ROW_BARS (default 40)
 
 export class Series {
@@ -121,7 +129,9 @@ export function tests(S: Series, z: Zone, p: ZParams = RAJA): { n: number; inTou
 
 /** eval_row()'s gate: enough bars (40; 3M 21) and a positive ATR, else the row has no zones. */
 export const rowOk = (S: Series) => S.n >= (MIN_ROW_BARS[S.tf] ?? 40) && S.atr(1) > 0;
-export const rowZones = (S: Series, p: ZParams) => (rowOk(S) ? detect(S, p) : []);
+/** Every zone of a series by the params' rule: the owner's (p.owner) or the older detector. */
+export const zonesIn = (S: Series, p: ZParams): Zone[] => (p.owner ? detectOwner(S) : detect(S, p));
+export const rowZones = (S: Series, p: ZParams) => (rowOk(S) ? zonesIn(S, p) : []);
 
 // ---- periods ------------------------------------------------------------------------------------------------------
 const isoDow = (d: string) => (new Date(`${d.slice(0, 10)}T00:00:00Z`).getUTCDay() + 6) % 7;   // Monday 0 (Python weekday())
@@ -184,7 +194,7 @@ const FX_MAX_TOUCHES = 3;
  * scanner's own price. Each zone: not removed, departure within 200 bars, on its own side of price, tested <= 3x
  * (closed-bar visits + a touch in the HTF bar still forming), sorted by distance in pips (rounded to 0.1 like the scan).
  */
-export function fxZonesOf(bars: Record<string, ZBar[]>, pip: number, nd: number, price?: number | null): LiveZone[] {
+export function fxZonesOf(bars: Record<string, ZBar[]>, pip: number, nd: number, price?: number | null, p: ZParams = FX_PARAMS): LiveZone[] {
   const h4 = (bars.H4 ?? []).slice(-FX_KEEP.H4);
   if (!h4.length) return [];
   let h1 = (bars.H1 ?? []).slice(-FX_KEEP.H1);
@@ -220,12 +230,12 @@ export function fxZonesOf(bars: Record<string, ZBar[]>, pip: number, nd: number,
   const out: (LiveZone & { pips: number })[] = [];
   for (const tf of FX_ZONE_TFS) {
     const S = series[tf];
-    for (const z of rowZones(S, FX_PARAMS)) {
-      if (z.removed || z.legBar > FX_PARAMS.max_zone_age) continue;
+    for (const z of rowZones(S, p)) {
+      if (z.removed || z.legBar > p.max_zone_age) continue;
       if (!((z.dir > 0 && z.dist < px) || (z.dir < 0 && z.dist > px))) continue;
-      const x = tests(S, z, FX_PARAMS);
+      const x = tests(S, z, p);
       const n = x.n + (formingTouched(z) && !x.inTouch ? 1 : 0);
-      if (n > FX_MAX_TOUCHES) continue;
+      if (!p.owner && n > FX_MAX_TOUCHES) continue;   // the owner's zones stand until a wick breaks them
       out.push({ tf, side: z.dir > 0 ? 'demand' : 'supply', proximal: roundTo(z.prox, nd), distal: roundTo(z.dist, nd), pattern: pattern(z),
         touches: n, fresh: n === 0, made: z.made, base_start: z.baseStart, pips: pyRound1(Math.abs(px - z.prox) / pip) });
     }
@@ -256,16 +266,16 @@ export function closedHtf(daily: ZBar[], tf: 'W1' | 'MN' | '3M'): ZBar[] {
 export const STOCK_ZONE_TFS = ['W1', 'MN', '3M'] as const;
 /** The zones scan.py publishes for one ticker (ticker_detail()['zones']): every not-removed W1 / MN / 3M zone whose
  *  departure is within 200 bars, sorted by proximal (highest first). daily = CLOSED sessions (split adjusted). */
-export function stockZonesOf(daily: ZBar[], price?: number | null): LiveZone[] {
+export function stockZonesOf(daily: ZBar[], price?: number | null, p: ZParams = RAJA): LiveZone[] {
   const px = price ?? (daily.length ? daily[daily.length - 1].c : 0);
   const out: LiveZone[] = [];
   for (const tf of STOCK_ZONE_TFS) {
     const bs = closedHtf(daily, tf);
     if (!bs.length) continue;
     const S = new Series(bs, px, tf);
-    for (const z of rowZones(S, RAJA)) {
-      if (z.removed || z.legBar > RAJA.max_zone_age) continue;
-      const n = tests(S, z, RAJA).n;
+    for (const z of rowZones(S, p)) {
+      if (z.removed || z.legBar > p.max_zone_age) continue;
+      const n = tests(S, z, p).n;
       out.push({ tf, side: z.dir > 0 ? 'demand' : 'supply', proximal: roundTo(z.prox, 2), distal: roundTo(z.dist, 2), pattern: pattern(z),
         touches: n, fresh: n === 0, made: z.made, base_start: z.baseStart });
     }
@@ -283,7 +293,7 @@ export function tfZonesOf(bars: ZBar[], tf: string, nd: number, price: number, p
     if (z.removed || z.legBar > p.max_zone_age) continue;
     if (!((z.dir > 0 && z.dist < price) || (z.dir < 0 && z.dist > price))) continue;
     const n = tests(S, z, p).n;
-    if (n > FX_MAX_TOUCHES) continue;
+    if (!p.owner && n > FX_MAX_TOUCHES) continue;
     out.push({ tf, side: z.dir > 0 ? 'demand' : 'supply', proximal: roundTo(z.prox, nd), distal: roundTo(z.dist, nd), pattern: pattern(z),
       touches: n, fresh: n === 0, made: z.made, base_start: z.baseStart });
   }

@@ -5,9 +5,9 @@
 //    removing 1 / 2 supplies, no arrival without a line cross, the HTF ceiling cap / extension, a supply arrival making
 //    the demands weak with the realignment demand at the HTF up line, the LTF confirmation inside it.
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { arrivalTf, rrOf, stopOf } from '../../supabase/functions/telegram-bot/arrival';
-import { FX_PARAMS, RAJA, Series, tfZonesOf, type ZBar } from '../../supabase/functions/telegram-bot/zonecore';
+import { RULE, FX_PARAMS, RAJA, Series, tfZonesOf, type ZBar } from '../../supabase/functions/telegram-bot/zonecore';
 import { baseIndex, buildPanels, chartArrival, chartVerdict } from '../../supabase/functions/telegram-bot/logic';
 import { renderSvg, type Bar } from '../../supabase/functions/telegram-bot/chart';
 import { chartIssues } from '../../scripts/break-checks';
@@ -36,6 +36,11 @@ function close(a: unknown, b: unknown, path = '$'): void {
   }
   if (a !== b) throw new Error(`${path}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`);
 }
+
+// These cases were built for the older scanners' rule (zonecore.detect + zvLines), which the MT / Pine arrival engines
+// still mirror; the owner's rule the charts draw now has its own parity test (telegramOwnerParity.test.ts).
+beforeAll(() => { RULE.owner = false; });
+afterAll(() => { RULE.owner = true; });
 
 describe('arrival parity fixture', () => {
   it('has the hand-built rule cases and real published cases', () => {
