@@ -2,9 +2,9 @@
  "lessons": {
   "cycle": 1,
   "last": {
-   "date": "2026-12-02",
-   "key": "seiden:17",
-   "title": "A Lesson on Supply and Demand"
+   "date": "2026-12-03",
+   "key": "baker:5",
+   "title": "Zone Strength: Speed, Freshness and Time"
   },
   "used": [
    "raja:1",
@@ -29,7 +29,8 @@
    "zoom:4",
    "raja:5",
    "course:5",
-   "seiden:17"
+   "seiden:17",
+   "baker:5"
   ]
  },
  "sent": {
@@ -55,6 +56,7 @@
   "2026-11-27": "2026-11-27T12:00:34Z",
   "2026-11-30": "2026-11-30T12:00:36Z",
   "2026-12-01": "2026-12-01T12:01:09Z",
-  "2026-12-02": "2026-12-02T12:00:48Z"
+  "2026-12-02": "2026-12-02T12:00:48Z",
+  "2026-12-03": "2026-12-03T12:00:56Z"
  }
 }
