@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "market": "stock",
- "generated_at": "2026-11-03T15:25:57Z",
+ "generated_at": "2026-12-04T06:50:28Z",
  "chosen": "loose",
  "min_is_n": 150,
  "base_rules": {
@@ -12,88 +12,91 @@
  "bases": {
   "current": {
    "is": {
-    "n": 1,
-    "win": 1.0,
-    "exp_r": 2.4899,
-    "ci": null,
-    "pf": null,
-    "avg_mfe_r": 2.5,
-    "avg_mae_r": 0.25,
-    "avg_bars": 24.0,
-    "max_dd_r": 0.0
+    "n": 2,
+    "win": 0.5,
+    "exp_r": 0.7406,
+    "ci": [
+     -1.0087,
+     2.4899
+    ],
+    "pf": 2.468,
+    "avg_mfe_r": 2.26,
+    "avg_mae_r": 0.625,
+    "avg_bars": 52.0,
+    "max_dd_r": 1.01
    },
    "oos": {
-    "n": 1,
-    "win": 0.0,
-    "exp_r": -1.0087,
+    "n": 0,
+    "win": null,
+    "exp_r": null,
     "ci": null,
-    "pf": 0.0,
-    "avg_mfe_r": 2.02,
-    "avg_mae_r": 1.0,
-    "avg_bars": 80.0,
-    "max_dd_r": 1.01
+    "pf": null,
+    "avg_mfe_r": null,
+    "avg_mae_r": null,
+    "avg_bars": null,
+    "max_dd_r": null
    },
    "base_rules": "The live rules unchanged."
   },
   "no_nesting": {
    "is": {
-    "n": 16,
-    "win": 0.25,
-    "exp_r": 0.1701,
+    "n": 17,
+    "win": 0.235,
+    "exp_r": 0.1008,
     "ci": [
-     -0.7013,
-     1.2363
+     -0.7145,
+     1.1313
     ],
-    "pf": 1.26,
-    "avg_mfe_r": 1.106,
-    "avg_mae_r": 0.659,
-    "avg_bars": 15.4,
+    "pf": 1.149,
+    "avg_mfe_r": 1.16,
+    "avg_mae_r": 0.679,
+    "avg_bars": 19.2,
     "max_dd_r": 6.12
    },
    "oos": {
-    "n": 7,
-    "win": 0.143,
-    "exp_r": -0.8486,
+    "n": 6,
+    "win": 0.167,
+    "exp_r": -0.8219,
     "ci": [
-     -2.8856,
-     1.5039
+     -3.2347,
+     1.8596
     ],
-    "pf": 0.454,
-    "avg_mfe_r": 2.456,
-    "avg_mae_r": 1.571,
-    "avg_bars": 57.4,
-    "max_dd_r": 9.8
+    "pf": 0.501,
+    "avg_mfe_r": 2.529,
+    "avg_mae_r": 1.667,
+    "avg_bars": 53.7,
+    "max_dd_r": 8.79
    },
    "base_rules": "The live rules without the top-down location rule (a zone need not sit inside a touched higher-timeframe demand)."
   },
   "loose": {
    "is": {
-    "n": 94,
-    "win": 0.234,
-    "exp_r": 0.7192,
+    "n": 95,
+    "win": 0.232,
+    "exp_r": 0.7001,
     "ci": [
-     -0.0471,
-     1.6184
+     -0.0641,
+     1.5849
     ],
-    "pf": 1.934,
+    "pf": 1.906,
     "avg_mfe_r": 2.037,
-    "avg_mae_r": 0.801,
-    "avg_bars": 24.3,
+    "avg_mae_r": 0.803,
+    "avg_bars": 24.1,
     "max_dd_r": 16.21
    },
    "oos": {
-    "n": 40,
-    "win": 0.125,
-    "exp_r": -0.5044,
+    "n": 39,
+    "win": 0.128,
+    "exp_r": -0.4893,
     "ci": [
-     -1.164,
-     0.2324
+     -1.1526,
+     0.2968
     ],
-    "pf": 0.539,
-    "avg_mfe_r": 1.919,
-    "avg_mae_r": 1.103,
-    "avg_bars": 25.7,
-    "max_dd_r": 23.38
+    "pf": 0.553,
+    "avg_mfe_r": 1.915,
+    "avg_mae_r": 1.105,
+    "avg_bars": 26.2,
+    "max_dd_r": 22.29
    },
    "base_rules": "The live rules without the top-down location rule, the curve rule (and its ATH exception) and the direction rule (HTF align): the three gates that block most live candidates. Zone type, freshness, room, sideways, CP and overlap rules stay."
   }
@@ -102,11 +105,11 @@
   "current": {
    "schema": 1,
    "market": "stock",
-   "generated_at": "2026-11-03T15:25:57Z",
+   "generated_at": "2026-12-04T06:50:28Z",
    "period": {
     "start": "2017-05-05",
-    "end": "2026-06-05",
-    "split": "2024-06-28"
+    "end": "2026-11-20",
+    "split": "2026-11-06"
    },
    "baseline": "current",
    "base_rules": "The live rules unchanged.",
@@ -115,156 +118,174 @@
      "group": "baseline",
      "desc": "The live rules unchanged.",
      "is": {
-      "n": 1,
-      "win": 1.0,
-      "exp_r": 2.4899,
-      "ci": null,
-      "pf": null,
-      "avg_mfe_r": 2.5,
-      "avg_mae_r": 0.25,
-      "avg_bars": 24.0,
-      "max_dd_r": 0.0
+      "n": 2,
+      "win": 0.5,
+      "exp_r": 0.7406,
+      "ci": [
+       -1.0087,
+       2.4899
+      ],
+      "pf": 2.468,
+      "avg_mfe_r": 2.26,
+      "avg_mae_r": 0.625,
+      "avg_bars": 52.0,
+      "max_dd_r": 1.01
      },
      "oos": {
-      "n": 1,
-      "win": 0.0,
-      "exp_r": -1.0087,
+      "n": 0,
+      "win": null,
+      "exp_r": null,
       "ci": null,
-      "pf": 0.0,
-      "avg_mfe_r": 2.02,
-      "avg_mae_r": 1.0,
-      "avg_bars": 80.0,
-      "max_dd_r": 1.01
+      "pf": null,
+      "avg_mfe_r": null,
+      "avg_mae_r": null,
+      "avg_bars": null,
+      "max_dd_r": null
      }
     },
     "be_1r": {
      "group": "exit",
      "desc": "Move the stop to the fill price once a daily high has reached +1R.",
      "is": {
-      "n": 1,
-      "win": 1.0,
-      "exp_r": 2.4899,
-      "ci": null,
-      "pf": null,
-      "avg_mfe_r": 2.5,
-      "avg_mae_r": 0.25,
-      "avg_bars": 24.0,
-      "max_dd_r": 0.0
+      "n": 2,
+      "win": 0.5,
+      "exp_r": 1.2406,
+      "ci": [
+       -0.0087,
+       2.4899
+      ],
+      "pf": 286.195,
+      "avg_mfe_r": 2.26,
+      "avg_mae_r": 0.329,
+      "avg_bars": 23.5,
+      "max_dd_r": 0.01
      },
      "oos": {
       "n": 1,
       "win": 0.0,
-      "exp_r": -0.0087,
+      "exp_r": -0.0328,
       "ci": null,
       "pf": 0.0,
-      "avg_mfe_r": 2.02,
-      "avg_mae_r": 0.408,
-      "avg_bars": 23.0,
-      "max_dd_r": 0.01
+      "avg_mfe_r": 1.899,
+      "avg_mae_r": 0.187,
+      "avg_bars": 6.0,
+      "max_dd_r": 0.03
      }
     },
     "be_2r": {
      "group": "exit",
      "desc": "Move the stop to the fill price once a daily high has reached +2R.",
      "is": {
-      "n": 1,
-      "win": 1.0,
-      "exp_r": 2.4899,
-      "ci": null,
-      "pf": null,
-      "avg_mfe_r": 2.5,
-      "avg_mae_r": 0.25,
-      "avg_bars": 24.0,
-      "max_dd_r": 0.0
+      "n": 2,
+      "win": 0.5,
+      "exp_r": 1.2406,
+      "ci": [
+       -0.0087,
+       2.4899
+      ],
+      "pf": 286.195,
+      "avg_mfe_r": 2.26,
+      "avg_mae_r": 0.329,
+      "avg_bars": 23.5,
+      "max_dd_r": 0.01
      },
      "oos": {
-      "n": 1,
-      "win": 0.0,
-      "exp_r": -0.0087,
+      "n": 0,
+      "win": null,
+      "exp_r": null,
       "ci": null,
-      "pf": 0.0,
-      "avg_mfe_r": 2.02,
-      "avg_mae_r": 0.408,
-      "avg_bars": 23.0,
-      "max_dd_r": 0.01
+      "pf": null,
+      "avg_mfe_r": null,
+      "avg_mae_r": null,
+      "avg_bars": null,
+      "max_dd_r": null
      }
     },
     "be_struct": {
      "group": "exit",
      "desc": "After +1.5R, raise the stop to the lowest daily low since the fill (it only ever tightens).",
      "is": {
-      "n": 1,
-      "win": 1.0,
-      "exp_r": 2.4899,
-      "ci": null,
-      "pf": null,
-      "avg_mfe_r": 2.5,
-      "avg_mae_r": 0.25,
+      "n": 2,
+      "win": 0.5,
+      "exp_r": 1.0368,
+      "ci": [
+       -0.4164,
+       2.4899
+      ],
+      "pf": 5.98,
+      "avg_mfe_r": 2.26,
+      "avg_mae_r": 0.329,
       "avg_bars": 24.0,
-      "max_dd_r": 0.0
+      "max_dd_r": 0.42
      },
      "oos": {
       "n": 1,
       "win": 0.0,
-      "exp_r": -0.4164,
+      "exp_r": -0.22,
       "ci": null,
       "pf": 0.0,
-      "avg_mfe_r": 2.02,
-      "avg_mae_r": 0.408,
-      "avg_bars": 24.0,
-      "max_dd_r": 0.42
+      "avg_mfe_r": 1.899,
+      "avg_mae_r": 0.187,
+      "avg_bars": 6.0,
+      "max_dd_r": 0.22
      }
     },
     "time_stop": {
      "group": "exit",
      "desc": "Sell at the close of the 20th session after the fill if price has not reached +1R by then.",
      "is": {
-      "n": 1,
-      "win": 1.0,
-      "exp_r": 2.4899,
-      "ci": null,
-      "pf": null,
-      "avg_mfe_r": 2.5,
-      "avg_mae_r": 0.25,
-      "avg_bars": 24.0,
-      "max_dd_r": 0.0
+      "n": 2,
+      "win": 0.5,
+      "exp_r": 0.7406,
+      "ci": [
+       -1.0087,
+       2.4899
+      ],
+      "pf": 2.468,
+      "avg_mfe_r": 2.26,
+      "avg_mae_r": 0.625,
+      "avg_bars": 52.0,
+      "max_dd_r": 1.01
      },
      "oos": {
-      "n": 1,
-      "win": 0.0,
-      "exp_r": -1.0087,
+      "n": 0,
+      "win": null,
+      "exp_r": null,
       "ci": null,
-      "pf": 0.0,
-      "avg_mfe_r": 2.02,
-      "avg_mae_r": 1.0,
-      "avg_bars": 80.0,
-      "max_dd_r": 1.01
+      "pf": null,
+      "avg_mfe_r": null,
+      "avg_mae_r": null,
+      "avg_bars": null,
+      "max_dd_r": null
      }
     },
     "tp_fixed3": {
      "group": "exit",
      "desc": "Take profit at exactly 3R instead of the next supply / projection.",
      "is": {
-      "n": 1,
-      "win": 1.0,
-      "exp_r": 2.9899,
-      "ci": null,
-      "pf": null,
-      "avg_mfe_r": 3.0,
-      "avg_mae_r": 0.25,
-      "avg_bars": 45.0,
-      "max_dd_r": 0.0
+      "n": 2,
+      "win": 0.5,
+      "exp_r": 0.9906,
+      "ci": [
+       -1.0087,
+       2.9899
+      ],
+      "pf": 2.964,
+      "avg_mfe_r": 2.51,
+      "avg_mae_r": 0.625,
+      "avg_bars": 62.5,
+      "max_dd_r": 1.01
      },
      "oos": {
       "n": 1,
-      "win": 0.0,
-      "exp_r": -1.0087,
+      "win": 1.0,
+      "exp_r": 2.9672,
       "ci": null,
-      "pf": 0.0,
-      "avg_mfe_r": 2.02,
-      "avg_mae_r": 1.0,
-      "avg_bars": 80.0,
-      "max_dd_r": 1.01
+      "pf": null,
+      "avg_mfe_r": 3.0,
+      "avg_mae_r": 0.816,
+      "avg_bars": 16.0,
+      "max_dd_r": 0.0
      }
     },
     "tp_zone": {
@@ -297,52 +318,58 @@
      "group": "freshness",
      "desc": "A zone counts as used only once a daily candle CLOSED inside it (wick-only touches keep it fresh).",
      "is": {
-      "n": 1,
-      "win": 1.0,
-      "exp_r": 2.4899,
-      "ci": null,
-      "pf": null,
-      "avg_mfe_r": 2.5,
-      "avg_mae_r": 0.25,
-      "avg_bars": 24.0,
-      "max_dd_r": 0.0
+      "n": 2,
+      "win": 0.5,
+      "exp_r": 0.7406,
+      "ci": [
+       -1.0087,
+       2.4899
+      ],
+      "pf": 2.468,
+      "avg_mfe_r": 2.26,
+      "avg_mae_r": 0.625,
+      "avg_bars": 52.0,
+      "max_dd_r": 1.01
      },
      "oos": {
-      "n": 1,
-      "win": 0.0,
-      "exp_r": -1.0087,
+      "n": 0,
+      "win": null,
+      "exp_r": null,
       "ci": null,
-      "pf": 0.0,
-      "avg_mfe_r": 2.02,
-      "avg_mae_r": 1.0,
-      "avg_bars": 80.0,
-      "max_dd_r": 1.01
+      "pf": null,
+      "avg_mfe_r": null,
+      "avg_mae_r": null,
+      "avg_bars": null,
+      "max_dd_r": null
      }
     },
     "fresh_depth25": {
      "group": "freshness",
      "desc": "A zone counts as used only once price went at least 25% of the zone height inside it.",
      "is": {
-      "n": 1,
-      "win": 1.0,
-      "exp_r": 2.4899,
-      "ci": null,
-      "pf": null,
-      "avg_mfe_r": 2.5,
-      "avg_mae_r": 0.25,
-      "avg_bars": 24.0,
-      "max_dd_r": 0.0
+      "n": 2,
+      "win": 0.5,
+      "exp_r": 0.7406,
+      "ci": [
+       -1.0087,
+       2.4899
+      ],
+      "pf": 2.468,
+      "avg_mfe_r": 2.26,
+      "avg_mae_r": 0.625,
+      "avg_bars": 52.0,
+      "max_dd_r": 1.01
      },
      "oos": {
-      "n": 1,
-      "win": 0.0,
-      "exp_r": -1.0087,
+      "n": 0,
+      "win": null,
+      "exp_r": null,
       "ci": null,
-      "pf": 0.0,
-      "avg_mfe_r": 2.02,
-      "avg_mae_r": 1.0,
-      "avg_bars": 80.0,
-      "max_dd_r": 1.01
+      "pf": null,
+      "avg_mfe_r": null,
+      "avg_mae_r": null,
+      "avg_bars": null,
+      "max_dd_r": null
      }
     },
     "cont_off": {
@@ -401,32 +428,20 @@
      "group": "stop",
      "desc": "Stop at the wider of the current stop and the distal minus one weekly ATR14 (R recomputed; under 2R room = no trade).",
      "is": {
-      "n": 1,
+      "n": 2,
       "win": 1.0,
-      "exp_r": 2.0554,
-      "ci": null,
+      "exp_r": 2.1101,
+      "ci": [
+       2.0554,
+       2.1647
+      ],
       "pf": null,
-      "avg_mfe_r": 2.063,
-      "avg_mae_r": 0.098,
-      "avg_bars": 24.0,
+      "avg_mfe_r": 2.117,
+      "avg_mae_r": 0.338,
+      "avg_bars": 60.5,
       "max_dd_r": 0.0
      },
      "oos": {
-      "n": 1,
-      "win": 1.0,
-      "exp_r": 2.1647,
-      "ci": null,
-      "pf": null,
-      "avg_mfe_r": 2.17,
-      "avg_mae_r": 0.579,
-      "avg_bars": 97.0,
-      "max_dd_r": 0.0
-     }
-    },
-    "arrive_stair": {
-     "group": "filter",
-     "desc": "Skip the trade when the last 10 sessions before the first touch were a slow stair-step approach.",
-     "is": {
       "n": 0,
       "win": null,
       "exp_r": null,
@@ -436,8 +451,12 @@
       "avg_mae_r": null,
       "avg_bars": null,
       "max_dd_r": null
-     },
-     "oos": {
+     }
+    },
+    "arrive_stair": {
+     "group": "filter",
+     "desc": "Skip the trade when the last 10 sessions before the first touch were a slow stair-step approach.",
+     "is": {
       "n": 1,
       "win": 0.0,
       "exp_r": -1.0087,
@@ -447,136 +466,162 @@
       "avg_mae_r": 1.0,
       "avg_bars": 80.0,
       "max_dd_r": 1.01
+     },
+     "oos": {
+      "n": 0,
+      "win": null,
+      "exp_r": null,
+      "ci": null,
+      "pf": null,
+      "avg_mfe_r": null,
+      "avg_mae_r": null,
+      "avg_bars": null,
+      "max_dd_r": null
      }
     },
     "curve_top3": {
      "group": "filter",
      "desc": "No buy when the entry sits in the top third of the last 2 years' range.",
      "is": {
-      "n": 1,
-      "win": 1.0,
-      "exp_r": 2.4899,
-      "ci": null,
-      "pf": null,
-      "avg_mfe_r": 2.5,
-      "avg_mae_r": 0.25,
-      "avg_bars": 24.0,
-      "max_dd_r": 0.0
+      "n": 2,
+      "win": 0.5,
+      "exp_r": 0.7406,
+      "ci": [
+       -1.0087,
+       2.4899
+      ],
+      "pf": 2.468,
+      "avg_mfe_r": 2.26,
+      "avg_mae_r": 0.625,
+      "avg_bars": 52.0,
+      "max_dd_r": 1.01
      },
      "oos": {
-      "n": 1,
-      "win": 0.0,
-      "exp_r": -1.0087,
+      "n": 0,
+      "win": null,
+      "exp_r": null,
       "ci": null,
-      "pf": 0.0,
-      "avg_mfe_r": 2.02,
-      "avg_mae_r": 1.0,
-      "avg_bars": 80.0,
-      "max_dd_r": 1.01
+      "pf": null,
+      "avg_mfe_r": null,
+      "avg_mae_r": null,
+      "avg_bars": null,
+      "max_dd_r": null
      }
     },
     "cancel_50": {
      "group": "filter",
      "desc": "Cancel the waiting order once price has gone half way to the target without filling it.",
      "is": {
-      "n": 1,
-      "win": 1.0,
-      "exp_r": 2.4899,
-      "ci": null,
-      "pf": null,
-      "avg_mfe_r": 2.5,
-      "avg_mae_r": 0.25,
-      "avg_bars": 24.0,
-      "max_dd_r": 0.0
+      "n": 2,
+      "win": 0.5,
+      "exp_r": 0.7406,
+      "ci": [
+       -1.0087,
+       2.4899
+      ],
+      "pf": 2.468,
+      "avg_mfe_r": 2.26,
+      "avg_mae_r": 0.625,
+      "avg_bars": 52.0,
+      "max_dd_r": 1.01
      },
      "oos": {
-      "n": 1,
-      "win": 0.0,
-      "exp_r": -1.0087,
+      "n": 0,
+      "win": null,
+      "exp_r": null,
       "ci": null,
-      "pf": 0.0,
-      "avg_mfe_r": 2.02,
-      "avg_mae_r": 1.0,
-      "avg_bars": 80.0,
-      "max_dd_r": 1.01
+      "pf": null,
+      "avg_mfe_r": null,
+      "avg_mae_r": null,
+      "avg_bars": null,
+      "max_dd_r": null
      }
     },
     "market_regime": {
      "group": "filter",
      "desc": "No new buy while SPY closes below its 200-day average.",
      "is": {
-      "n": 1,
-      "win": 1.0,
-      "exp_r": 2.4899,
-      "ci": null,
-      "pf": null,
-      "avg_mfe_r": 2.5,
-      "avg_mae_r": 0.25,
-      "avg_bars": 24.0,
-      "max_dd_r": 0.0
+      "n": 2,
+      "win": 0.5,
+      "exp_r": 0.7406,
+      "ci": [
+       -1.0087,
+       2.4899
+      ],
+      "pf": 2.468,
+      "avg_mfe_r": 2.26,
+      "avg_mae_r": 0.625,
+      "avg_bars": 52.0,
+      "max_dd_r": 1.01
      },
      "oos": {
-      "n": 1,
-      "win": 0.0,
-      "exp_r": -1.0087,
+      "n": 0,
+      "win": null,
+      "exp_r": null,
       "ci": null,
-      "pf": 0.0,
-      "avg_mfe_r": 2.02,
-      "avg_mae_r": 1.0,
-      "avg_bars": 80.0,
-      "max_dd_r": 1.01
+      "pf": null,
+      "avg_mfe_r": null,
+      "avg_mae_r": null,
+      "avg_bars": null,
+      "max_dd_r": null
      }
     },
     "volreg_half": {
      "group": "size",
      "desc": "Half size when the daily ATR14 is in the top 10% of its last 250 values.",
      "is": {
-      "n": 1,
-      "win": 1.0,
-      "exp_r": 2.4899,
-      "ci": null,
-      "pf": null,
-      "avg_mfe_r": 2.5,
-      "avg_mae_r": 0.25,
-      "avg_bars": 24.0,
-      "max_dd_r": 0.0
+      "n": 2,
+      "win": 0.5,
+      "exp_r": 0.7406,
+      "ci": [
+       -1.0087,
+       2.4899
+      ],
+      "pf": 2.468,
+      "avg_mfe_r": 2.26,
+      "avg_mae_r": 0.625,
+      "avg_bars": 52.0,
+      "max_dd_r": 1.01
      },
      "oos": {
-      "n": 1,
-      "win": 0.0,
-      "exp_r": -1.0087,
+      "n": 0,
+      "win": null,
+      "exp_r": null,
       "ci": null,
-      "pf": 0.0,
-      "avg_mfe_r": 2.02,
-      "avg_mae_r": 1.0,
-      "avg_bars": 80.0,
-      "max_dd_r": 1.01
+      "pf": null,
+      "avg_mfe_r": null,
+      "avg_mae_r": null,
+      "avg_bars": null,
+      "max_dd_r": null
      }
     },
     "split_entry": {
      "group": "size",
      "desc": "Buy half at the proximal and half at the middle of the zone (same stop and target).",
      "is": {
-      "n": 1,
-      "win": 1.0,
-      "exp_r": 1.2449,
-      "ci": null,
-      "pf": null,
-      "avg_mfe_r": 2.5,
-      "avg_mae_r": 0.25,
-      "avg_bars": 24.0,
-      "max_dd_r": 0.0
+      "n": 2,
+      "win": 0.5,
+      "exp_r": 0.2396,
+      "ci": [
+       -0.7656,
+       1.2449
+      ],
+      "pf": 1.626,
+      "avg_mfe_r": 2.26,
+      "avg_mae_r": 0.625,
+      "avg_bars": 52.0,
+      "max_dd_r": 0.77
      },
      "oos": {
-      "n": 1,
-      "win": 0.0,
-      "exp_r": -0.7656,
+      "n": 0,
+      "win": null,
+      "exp_r": null,
       "ci": null,
-      "pf": 0.0,
-      "avg_mfe_r": 2.02,
-      "avg_mae_r": 1.0,
-      "avg_bars": 80.0,
-      "max_dd_r": 0.77
+      "pf": null,
+      "avg_mfe_r": null,
+      "avg_mae_r": null,
+      "avg_bars": null,
+      "max_dd_r": null
      }
     }
    },
@@ -602,11 +647,11 @@
   "no_nesting": {
    "schema": 1,
    "market": "stock",
-   "generated_at": "2026-11-03T15:25:57Z",
+   "generated_at": "2026-12-04T06:50:28Z",
    "period": {
     "start": "2017-05-05",
-    "end": "2026-07-24",
-    "split": "2024-06-28"
+    "end": "2026-11-20",
+    "split": "2024-07-26"
    },
    "baseline": "no_nesting",
    "base_rules": "The live rules without the top-down location rule (a zone need not sit inside a touched higher-timeframe demand).",
@@ -615,191 +660,191 @@
      "group": "baseline",
      "desc": "The live rules without the top-down location rule (a zone need not sit inside a touched higher-timeframe demand).",
      "is": {
-      "n": 16,
-      "win": 0.25,
-      "exp_r": 0.1701,
+      "n": 17,
+      "win": 0.235,
+      "exp_r": 0.1008,
       "ci": [
-       -0.7013,
-       1.2363
+       -0.7145,
+       1.1313
       ],
-      "pf": 1.26,
-      "avg_mfe_r": 1.106,
-      "avg_mae_r": 0.659,
-      "avg_bars": 15.4,
+      "pf": 1.149,
+      "avg_mfe_r": 1.16,
+      "avg_mae_r": 0.679,
+      "avg_bars": 19.2,
       "max_dd_r": 6.12
      },
      "oos": {
-      "n": 7,
-      "win": 0.143,
-      "exp_r": -0.8486,
+      "n": 6,
+      "win": 0.167,
+      "exp_r": -0.8219,
       "ci": [
-       -2.8856,
-       1.5039
+       -3.2347,
+       1.8596
       ],
-      "pf": 0.454,
-      "avg_mfe_r": 2.456,
-      "avg_mae_r": 1.571,
-      "avg_bars": 57.4,
-      "max_dd_r": 9.8
+      "pf": 0.501,
+      "avg_mfe_r": 2.529,
+      "avg_mae_r": 1.667,
+      "avg_bars": 53.7,
+      "max_dd_r": 8.79
      }
     },
     "be_1r": {
      "group": "exit",
      "desc": "Move the stop to the fill price once a daily high has reached +1R.",
      "is": {
-      "n": 16,
-      "win": 0.25,
-      "exp_r": 0.2834,
+      "n": 17,
+      "win": 0.235,
+      "exp_r": 0.2662,
       "ci": [
-       -0.5638,
-       1.3216
+       -0.5313,
+       1.2199
       ],
-      "pf": 1.525,
-      "avg_mfe_r": 1.106,
-      "avg_mae_r": 0.577,
-      "avg_bars": 15.2,
+      "pf": 1.523,
+      "avg_mfe_r": 1.16,
+      "avg_mae_r": 0.567,
+      "avg_bars": 15.7,
       "max_dd_r": 5.31
      },
      "oos": {
       "n": 7,
       "win": 0.0,
-      "exp_r": -0.3978,
+      "exp_r": -0.4012,
       "ci": [
-       -0.7832,
-       -0.0621
+       -0.7659,
+       -0.066
       ],
       "pf": 0.0,
-      "avg_mfe_r": 1.26,
-      "avg_mae_r": 0.555,
-      "avg_bars": 8.9,
-      "max_dd_r": 2.78
+      "avg_mfe_r": 1.243,
+      "avg_mae_r": 0.523,
+      "avg_bars": 6.4,
+      "max_dd_r": 2.81
      }
     },
     "be_2r": {
      "group": "exit",
      "desc": "Move the stop to the fill price once a daily high has reached +2R.",
      "is": {
-      "n": 16,
-      "win": 0.25,
-      "exp_r": 0.2326,
+      "n": 17,
+      "win": 0.235,
+      "exp_r": 0.2184,
       "ci": [
-       -0.6233,
-       1.3019
+       -0.5823,
+       1.1807
       ],
-      "pf": 1.394,
-      "avg_mfe_r": 1.106,
-      "avg_mae_r": 0.628,
-      "avg_bars": 15.4,
+      "pf": 1.392,
+      "avg_mfe_r": 1.16,
+      "avg_mae_r": 0.615,
+      "avg_bars": 15.8,
       "max_dd_r": 6.12
      },
      "oos": {
-      "n": 7,
+      "n": 6,
       "win": 0.0,
-      "exp_r": -0.5312,
+      "exp_r": -0.6182,
       "ci": [
-       -0.9545,
-       -0.1865
+       -1.0269,
+       -0.2312
       ],
       "pf": 0.0,
-      "avg_mfe_r": 2.164,
-      "avg_mae_r": 0.767,
-      "avg_bars": 33.1,
-      "max_dd_r": 3.72
+      "avg_mfe_r": 2.188,
+      "avg_mae_r": 0.827,
+      "avg_bars": 34.8,
+      "max_dd_r": 3.71
      }
     },
     "be_struct": {
      "group": "exit",
      "desc": "After +1.5R, raise the stop to the lowest daily low since the fill (it only ever tightens).",
      "is": {
-      "n": 16,
-      "win": 0.25,
-      "exp_r": 0.2513,
+      "n": 17,
+      "win": 0.235,
+      "exp_r": 0.2121,
       "ci": [
-       -0.6,
-       1.293
+       -0.5888,
+       1.1976
       ],
-      "pf": 1.439,
-      "avg_mfe_r": 1.106,
-      "avg_mae_r": 0.577,
-      "avg_bars": 15.3,
+      "pf": 1.377,
+      "avg_mfe_r": 1.16,
+      "avg_mae_r": 0.567,
+      "avg_bars": 15.8,
       "max_dd_r": 5.31
      },
      "oos": {
       "n": 7,
       "win": 0.143,
-      "exp_r": 0.0418,
+      "exp_r": 0.0699,
       "ci": [
-       -0.9734,
-       1.7923
+       -0.9538,
+       1.7343
       ],
-      "pf": 1.063,
-      "avg_mfe_r": 2.456,
-      "avg_mae_r": 0.681,
-      "avg_bars": 46.1,
-      "max_dd_r": 4.17
+      "pf": 1.11,
+      "avg_mfe_r": 2.439,
+      "avg_mae_r": 0.65,
+      "avg_bars": 43.6,
+      "max_dd_r": 3.75
      }
     },
     "time_stop": {
      "group": "exit",
      "desc": "Sell at the close of the 20th session after the fill if price has not reached +1R by then.",
      "is": {
-      "n": 16,
-      "win": 0.188,
-      "exp_r": 0.0168,
+      "n": 17,
+      "win": 0.176,
+      "exp_r": -0.0435,
       "ci": [
-       -0.7865,
-       1.111
+       -0.8114,
+       0.9902
       ],
-      "pf": 1.025,
-      "avg_mfe_r": 0.998,
-      "avg_mae_r": 0.659,
-      "avg_bars": 13.6,
+      "pf": 0.937,
+      "avg_mfe_r": 1.058,
+      "avg_mae_r": 0.679,
+      "avg_bars": 17.5,
       "max_dd_r": 6.5
      },
      "oos": {
-      "n": 7,
-      "win": 0.143,
-      "exp_r": -0.8486,
+      "n": 6,
+      "win": 0.167,
+      "exp_r": -0.8219,
       "ci": [
-       -2.8856,
-       1.5039
+       -3.2347,
+       1.8596
       ],
-      "pf": 0.454,
-      "avg_mfe_r": 2.456,
-      "avg_mae_r": 1.571,
-      "avg_bars": 57.4,
-      "max_dd_r": 9.8
+      "pf": 0.501,
+      "avg_mfe_r": 2.529,
+      "avg_mae_r": 1.667,
+      "avg_bars": 53.7,
+      "max_dd_r": 8.79
      }
     },
     "tp_fixed3": {
      "group": "exit",
      "desc": "Take profit at exactly 3R instead of the next supply / projection.",
      "is": {
-      "n": 12,
-      "win": 0.333,
-      "exp_r": 0.4842,
+      "n": 13,
+      "win": 0.308,
+      "exp_r": 0.3693,
       "ci": [
-       -0.4879,
-       1.4748
+       -0.5703,
+       1.3597
       ],
-      "pf": 1.951,
-      "avg_mfe_r": 1.227,
-      "avg_mae_r": 0.574,
-      "avg_bars": 13.6,
-      "max_dd_r": 2.89
+      "pf": 1.674,
+      "avg_mfe_r": 1.288,
+      "avg_mae_r": 0.606,
+      "avg_bars": 18.7,
+      "max_dd_r": 3.14
      },
      "oos": {
       "n": 7,
-      "win": 0.286,
-      "exp_r": -0.5648,
+      "win": 0.429,
+      "exp_r": 0.0032,
       "ci": [
-       -2.3834,
-       1.211
+       -2.3439,
+       1.8008
       ],
-      "pf": 0.599,
-      "avg_mfe_r": 1.945,
-      "avg_mae_r": 1.49,
-      "avg_bars": 28.7,
+      "pf": 1.003,
+      "avg_mfe_r": 2.085,
+      "avg_mae_r": 1.464,
+      "avg_bars": 19.6,
       "max_dd_r": 5.34
      }
     },
@@ -839,64 +884,64 @@
      "group": "freshness",
      "desc": "A zone counts as used only once a daily candle CLOSED inside it (wick-only touches keep it fresh).",
      "is": {
-      "n": 16,
-      "win": 0.25,
-      "exp_r": 0.1701,
+      "n": 17,
+      "win": 0.235,
+      "exp_r": 0.1008,
       "ci": [
-       -0.7013,
-       1.2363
+       -0.7145,
+       1.1313
       ],
-      "pf": 1.26,
-      "avg_mfe_r": 1.106,
-      "avg_mae_r": 0.659,
-      "avg_bars": 15.4,
+      "pf": 1.149,
+      "avg_mfe_r": 1.16,
+      "avg_mae_r": 0.679,
+      "avg_bars": 19.2,
       "max_dd_r": 6.12
      },
      "oos": {
-      "n": 7,
-      "win": 0.143,
-      "exp_r": -0.8486,
+      "n": 6,
+      "win": 0.167,
+      "exp_r": -0.8219,
       "ci": [
-       -2.8856,
-       1.5039
+       -3.2347,
+       1.8596
       ],
-      "pf": 0.454,
-      "avg_mfe_r": 2.456,
-      "avg_mae_r": 1.571,
-      "avg_bars": 57.4,
-      "max_dd_r": 9.8
+      "pf": 0.501,
+      "avg_mfe_r": 2.529,
+      "avg_mae_r": 1.667,
+      "avg_bars": 53.7,
+      "max_dd_r": 8.79
      }
     },
     "fresh_depth25": {
      "group": "freshness",
      "desc": "A zone counts as used only once price went at least 25% of the zone height inside it.",
      "is": {
-      "n": 16,
-      "win": 0.25,
-      "exp_r": 0.1701,
+      "n": 17,
+      "win": 0.235,
+      "exp_r": 0.1008,
       "ci": [
-       -0.7013,
-       1.2363
+       -0.7145,
+       1.1313
       ],
-      "pf": 1.26,
-      "avg_mfe_r": 1.106,
-      "avg_mae_r": 0.659,
-      "avg_bars": 15.4,
+      "pf": 1.149,
+      "avg_mfe_r": 1.16,
+      "avg_mae_r": 0.679,
+      "avg_bars": 19.2,
       "max_dd_r": 6.12
      },
      "oos": {
-      "n": 7,
-      "win": 0.143,
-      "exp_r": -0.8486,
+      "n": 6,
+      "win": 0.167,
+      "exp_r": -0.8219,
       "ci": [
-       -2.8856,
-       1.5039
+       -3.2347,
+       1.8596
       ],
-      "pf": 0.454,
-      "avg_mfe_r": 2.456,
-      "avg_mae_r": 1.571,
-      "avg_bars": 57.4,
-      "max_dd_r": 9.8
+      "pf": 0.501,
+      "avg_mfe_r": 2.529,
+      "avg_mae_r": 1.667,
+      "avg_bars": 53.7,
+      "max_dd_r": 8.79
      }
     },
     "cont_off": {
@@ -967,31 +1012,31 @@
      "group": "stop",
      "desc": "Stop at the wider of the current stop and the distal minus one weekly ATR14 (R recomputed; under 2R room = no trade).",
      "is": {
-      "n": 10,
-      "win": 0.4,
-      "exp_r": 0.7379,
+      "n": 11,
+      "win": 0.455,
+      "exp_r": 0.8676,
       "ci": [
-       -0.5813,
-       2.1394
+       -0.3914,
+       2.1576
       ],
-      "pf": 2.292,
-      "avg_mfe_r": 1.786,
-      "avg_mae_r": 0.727,
-      "avg_bars": 63.8,
+      "pf": 2.671,
+      "avg_mfe_r": 1.821,
+      "avg_mae_r": 0.713,
+      "avg_bars": 66.8,
       "max_dd_r": 3.29
      },
      "oos": {
-      "n": 6,
-      "win": 0.333,
-      "exp_r": 0.1347,
+      "n": 5,
+      "win": 0.2,
+      "exp_r": -0.2713,
       "ci": [
-       -0.9757,
-       1.4406
+       -1.1469,
+       1.112
       ],
-      "pf": 1.213,
-      "avg_mfe_r": 1.291,
-      "avg_mae_r": 0.867,
-      "avg_bars": 75.0,
+      "pf": 0.642,
+      "avg_mfe_r": 1.116,
+      "avg_mae_r": 0.924,
+      "avg_bars": 70.6,
       "max_dd_r": 3.79
      }
     },
@@ -999,192 +1044,192 @@
      "group": "filter",
      "desc": "Skip the trade when the last 10 sessions before the first touch were a slow stair-step approach.",
      "is": {
-      "n": 9,
-      "win": 0.333,
-      "exp_r": 0.5791,
+      "n": 10,
+      "win": 0.3,
+      "exp_r": 0.4203,
       "ci": [
-       -0.729,
-       2.2729
+       -0.764,
+       2.151
       ],
-      "pf": 1.952,
-      "avg_mfe_r": 1.689,
-      "avg_mae_r": 0.674,
-      "avg_bars": 24.6,
-      "max_dd_r": 2.25
+      "pf": 1.649,
+      "avg_mfe_r": 1.722,
+      "avg_mae_r": 0.707,
+      "avg_bars": 30.1,
+      "max_dd_r": 3.14
      },
      "oos": {
-      "n": 5,
-      "win": 0.2,
-      "exp_r": -0.763,
+      "n": 4,
+      "win": 0.25,
+      "exp_r": -0.7015,
       "ci": [
-       -3.6306,
-       2.449
+       -4.286,
+       3.3861
       ],
-      "pf": 0.565,
-      "avg_mfe_r": 2.171,
-      "avg_mae_r": 1.8,
-      "avg_bars": 42.2,
-      "max_dd_r": 8.76
+      "pf": 0.638,
+      "avg_mfe_r": 2.209,
+      "avg_mae_r": 2.0,
+      "avg_bars": 32.8,
+      "max_dd_r": 7.75
      }
     },
     "curve_top3": {
      "group": "filter",
      "desc": "No buy when the entry sits in the top third of the last 2 years' range.",
      "is": {
-      "n": 16,
-      "win": 0.25,
-      "exp_r": 0.1701,
+      "n": 17,
+      "win": 0.235,
+      "exp_r": 0.1008,
       "ci": [
-       -0.7013,
-       1.2363
+       -0.7145,
+       1.1313
       ],
-      "pf": 1.26,
-      "avg_mfe_r": 1.106,
-      "avg_mae_r": 0.659,
-      "avg_bars": 15.4,
+      "pf": 1.149,
+      "avg_mfe_r": 1.16,
+      "avg_mae_r": 0.679,
+      "avg_bars": 19.2,
       "max_dd_r": 6.12
      },
      "oos": {
-      "n": 7,
-      "win": 0.143,
-      "exp_r": -0.8486,
+      "n": 6,
+      "win": 0.167,
+      "exp_r": -0.8219,
       "ci": [
-       -2.8856,
-       1.5039
+       -3.2347,
+       1.8596
       ],
-      "pf": 0.454,
-      "avg_mfe_r": 2.456,
-      "avg_mae_r": 1.571,
-      "avg_bars": 57.4,
-      "max_dd_r": 9.8
+      "pf": 0.501,
+      "avg_mfe_r": 2.529,
+      "avg_mae_r": 1.667,
+      "avg_bars": 53.7,
+      "max_dd_r": 8.79
      }
     },
     "cancel_50": {
      "group": "filter",
      "desc": "Cancel the waiting order once price has gone half way to the target without filling it.",
      "is": {
-      "n": 13,
-      "win": 0.231,
-      "exp_r": 0.1915,
+      "n": 14,
+      "win": 0.214,
+      "exp_r": 0.1057,
       "ci": [
-       -0.7916,
-       1.4194
+       -0.8113,
+       1.2587
       ],
-      "pf": 1.3,
-      "avg_mfe_r": 1.175,
-      "avg_mae_r": 0.647,
-      "avg_bars": 18.0,
+      "pf": 1.159,
+      "avg_mfe_r": 1.236,
+      "avg_mae_r": 0.672,
+      "avg_bars": 22.4,
       "max_dd_r": 5.05
      },
      "oos": {
-      "n": 7,
-      "win": 0.143,
-      "exp_r": -0.8486,
+      "n": 6,
+      "win": 0.167,
+      "exp_r": -0.8219,
       "ci": [
-       -2.8856,
-       1.5039
+       -3.2347,
+       1.8596
       ],
-      "pf": 0.454,
-      "avg_mfe_r": 2.456,
-      "avg_mae_r": 1.571,
-      "avg_bars": 57.4,
-      "max_dd_r": 9.8
+      "pf": 0.501,
+      "avg_mfe_r": 2.529,
+      "avg_mae_r": 1.667,
+      "avg_bars": 53.7,
+      "max_dd_r": 8.79
      }
     },
     "market_regime": {
      "group": "filter",
      "desc": "No new buy while SPY closes below its 200-day average.",
      "is": {
-      "n": 12,
-      "win": 0.333,
-      "exp_r": 0.4195,
+      "n": 13,
+      "win": 0.308,
+      "exp_r": 0.3096,
       "ci": [
-       -0.7467,
-       1.8439
+       -0.7737,
+       1.6766
       ],
-      "pf": 1.618,
-      "avg_mfe_r": 1.331,
-      "avg_mae_r": 0.721,
-      "avg_bars": 20.2,
-      "max_dd_r": 3.81
+      "pf": 1.44,
+      "avg_mfe_r": 1.384,
+      "avg_mae_r": 0.742,
+      "avg_bars": 24.8,
+      "max_dd_r": 4.25
      },
      "oos": {
-      "n": 6,
-      "win": 0.167,
-      "exp_r": -0.805,
+      "n": 5,
+      "win": 0.2,
+      "exp_r": -0.7642,
       "ci": [
-       -3.1994,
-       1.8679
+       -3.6419,
+       2.4914
       ],
-      "pf": 0.506,
-      "avg_mfe_r": 2.866,
-      "avg_mae_r": 1.667,
-      "avg_bars": 66.8,
-      "max_dd_r": 8.69
+      "pf": 0.564,
+      "avg_mfe_r": 3.035,
+      "avg_mae_r": 1.8,
+      "avg_bars": 64.2,
+      "max_dd_r": 7.68
      }
     },
     "volreg_half": {
      "group": "size",
      "desc": "Half size when the daily ATR14 is in the top 10% of its last 250 values.",
      "is": {
-      "n": 16,
-      "win": 0.25,
-      "exp_r": 0.2113,
+      "n": 17,
+      "win": 0.235,
+      "exp_r": 0.1395,
       "ci": [
-       -0.6361,
-       1.2783
+       -0.6544,
+       1.1636
       ],
-      "pf": 1.345,
-      "avg_mfe_r": 1.106,
-      "avg_mae_r": 0.659,
-      "avg_bars": 15.4,
+      "pf": 1.22,
+      "avg_mfe_r": 1.16,
+      "avg_mae_r": 0.679,
+      "avg_bars": 19.2,
       "max_dd_r": 6.02
      },
      "oos": {
-      "n": 7,
-      "win": 0.143,
-      "exp_r": -0.6481,
+      "n": 6,
+      "win": 0.167,
+      "exp_r": -0.588,
       "ci": [
-       -1.6097,
-       0.5404
+       -1.7099,
+       0.7182
       ],
-      "pf": 0.353,
-      "avg_mfe_r": 2.456,
-      "avg_mae_r": 1.571,
-      "avg_bars": 57.4,
-      "max_dd_r": 5.92
+      "pf": 0.412,
+      "avg_mfe_r": 2.529,
+      "avg_mae_r": 1.667,
+      "avg_bars": 53.7,
+      "max_dd_r": 4.91
      }
     },
     "split_entry": {
      "group": "size",
      "desc": "Buy half at the proximal and half at the middle of the zone (same stop and target).",
      "is": {
-      "n": 16,
-      "win": 0.25,
-      "exp_r": -0.0452,
+      "n": 17,
+      "win": 0.235,
+      "exp_r": -0.0876,
       "ci": [
-       -0.6011,
-       0.5956
+       -0.6059,
+       0.522
       ],
-      "pf": 0.916,
-      "avg_mfe_r": 1.106,
-      "avg_mae_r": 0.659,
-      "avg_bars": 15.4,
+      "pf": 0.841,
+      "avg_mfe_r": 1.16,
+      "avg_mae_r": 0.679,
+      "avg_bars": 19.2,
       "max_dd_r": 5.06
      },
      "oos": {
-      "n": 7,
-      "win": 0.143,
-      "exp_r": -0.5145,
+      "n": 6,
+      "win": 0.167,
+      "exp_r": -0.4726,
       "ci": [
-       -2.5605,
-       1.8072
+       -2.897,
+       2.1948
       ],
-      "pf": 0.59,
-      "avg_mfe_r": 2.456,
-      "avg_mae_r": 1.571,
-      "avg_bars": 57.4,
-      "max_dd_r": 7.94
+      "pf": 0.646,
+      "avg_mfe_r": 2.529,
+      "avg_mae_r": 1.667,
+      "avg_bars": 53.7,
+      "max_dd_r": 7.17
      }
     }
    },
@@ -1210,11 +1255,11 @@
   "loose": {
    "schema": 1,
    "market": "stock",
-   "generated_at": "2026-11-03T15:25:57Z",
+   "generated_at": "2026-12-04T06:50:28Z",
    "period": {
     "start": "2017-03-17",
-    "end": "2026-10-09",
-    "split": "2023-08-11"
+    "end": "2026-11-20",
+    "split": "2023-09-22"
    },
    "baseline": "loose",
    "base_rules": "The live rules without the top-down location rule, the curve rule (and its ATH exception) and the direction rule (HTF align): the three gates that block most live candidates. Zone type, freshness, room, sideways, CP and overlap rules stay.",
@@ -1223,191 +1268,191 @@
      "group": "baseline",
      "desc": "The live rules without the top-down location rule, the curve rule (and its ATH exception) and the direction rule (HTF align): the three gates that block most live candidates. Zone type, freshness, room, sideways, CP and overlap rules stay.",
      "is": {
-      "n": 94,
-      "win": 0.234,
-      "exp_r": 0.7192,
+      "n": 95,
+      "win": 0.232,
+      "exp_r": 0.7001,
       "ci": [
-       -0.0471,
-       1.6184
+       -0.0641,
+       1.5849
       ],
-      "pf": 1.934,
+      "pf": 1.906,
       "avg_mfe_r": 2.037,
-      "avg_mae_r": 0.801,
-      "avg_bars": 24.3,
+      "avg_mae_r": 0.803,
+      "avg_bars": 24.1,
       "max_dd_r": 16.21
      },
      "oos": {
-      "n": 40,
-      "win": 0.125,
-      "exp_r": -0.5044,
+      "n": 39,
+      "win": 0.128,
+      "exp_r": -0.4893,
       "ci": [
-       -1.164,
-       0.2324
+       -1.1526,
+       0.2968
       ],
-      "pf": 0.539,
-      "avg_mfe_r": 1.919,
-      "avg_mae_r": 1.103,
-      "avg_bars": 25.7,
-      "max_dd_r": 23.38
+      "pf": 0.553,
+      "avg_mfe_r": 1.915,
+      "avg_mae_r": 1.105,
+      "avg_bars": 26.2,
+      "max_dd_r": 22.29
      }
     },
     "be_1r": {
      "group": "exit",
      "desc": "Move the stop to the fill price once a daily high has reached +1R.",
      "is": {
-      "n": 94,
-      "win": 0.17,
-      "exp_r": 0.5629,
+      "n": 95,
+      "win": 0.168,
+      "exp_r": 0.5561,
       "ci": [
-       -0.113,
-       1.3467
+       -0.0991,
+       1.4177
       ],
-      "pf": 1.951,
-      "avg_mfe_r": 1.826,
+      "pf": 1.948,
+      "avg_mfe_r": 1.828,
       "avg_mae_r": 0.656,
-      "avg_bars": 17.6,
+      "avg_bars": 17.5,
       "max_dd_r": 14.99
      },
      "oos": {
       "n": 40,
       "win": 0.05,
-      "exp_r": -0.5243,
+      "exp_r": -0.5228,
       "ci": [
-       -0.9051,
-       -0.0281
+       -0.8988,
+       -0.0671
       ],
-      "pf": 0.285,
-      "avg_mfe_r": 1.523,
-      "avg_mae_r": 0.804,
-      "avg_bars": 14.6,
-      "max_dd_r": 20.97
+      "pf": 0.286,
+      "avg_mfe_r": 1.519,
+      "avg_mae_r": 0.793,
+      "avg_bars": 14.5,
+      "max_dd_r": 20.91
      }
     },
     "be_2r": {
      "group": "exit",
      "desc": "Move the stop to the fill price once a daily high has reached +2R.",
      "is": {
-      "n": 94,
-      "win": 0.181,
-      "exp_r": 0.4553,
+      "n": 95,
+      "win": 0.179,
+      "exp_r": 0.4495,
       "ci": [
-       -0.2388,
-       1.2635
+       -0.243,
+       1.3093
       ],
-      "pf": 1.623,
-      "avg_mfe_r": 1.86,
-      "avg_mae_r": 0.762,
-      "avg_bars": 20.1,
+      "pf": 1.621,
+      "avg_mfe_r": 1.862,
+      "avg_mae_r": 0.761,
+      "avg_bars": 19.9,
       "max_dd_r": 15.21
      },
      "oos": {
-      "n": 40,
-      "win": 0.1,
-      "exp_r": -0.3048,
+      "n": 39,
+      "win": 0.103,
+      "exp_r": -0.3103,
       "ci": [
-       -0.8324,
-       0.3826
+       -0.8649,
+       0.3846
       ],
-      "pf": 0.605,
-      "avg_mfe_r": 1.867,
-      "avg_mae_r": 0.878,
-      "avg_bars": 21.2,
-      "max_dd_r": 16.62
+      "pf": 0.606,
+      "avg_mfe_r": 1.862,
+      "avg_mae_r": 0.885,
+      "avg_bars": 21.6,
+      "max_dd_r": 16.53
      }
     },
     "be_struct": {
      "group": "exit",
      "desc": "After +1.5R, raise the stop to the lowest daily low since the fill (it only ever tightens).",
      "is": {
-      "n": 94,
-      "win": 0.191,
-      "exp_r": 0.5786,
+      "n": 95,
+      "win": 0.189,
+      "exp_r": 0.5649,
       "ci": [
-       -0.1353,
-       1.4035
+       -0.1504,
+       1.4475
       ],
-      "pf": 1.824,
-      "avg_mfe_r": 1.904,
-      "avg_mae_r": 0.707,
-      "avg_bars": 19.7,
+      "pf": 1.804,
+      "avg_mfe_r": 1.905,
+      "avg_mae_r": 0.706,
+      "avg_bars": 19.5,
       "max_dd_r": 17.12
      },
      "oos": {
       "n": 40,
       "win": 0.125,
-      "exp_r": -0.2556,
+      "exp_r": -0.2431,
       "ci": [
-       -0.838,
-       0.4611
+       -0.8389,
+       0.5138
       ],
-      "pf": 0.698,
-      "avg_mfe_r": 1.919,
-      "avg_mae_r": 0.854,
+      "pf": 0.708,
+      "avg_mfe_r": 1.914,
+      "avg_mae_r": 0.843,
       "avg_bars": 23.6,
-      "max_dd_r": 19.07
+      "max_dd_r": 18.35
      }
     },
     "time_stop": {
      "group": "exit",
      "desc": "Sell at the close of the 20th session after the fill if price has not reached +1R by then.",
      "is": {
-      "n": 94,
-      "win": 0.245,
-      "exp_r": 0.7447,
+      "n": 95,
+      "win": 0.242,
+      "exp_r": 0.7253,
       "ci": [
-       -0.0204,
-       1.655
+       -0.0346,
+       1.6101
       ],
-      "pf": 1.992,
+      "pf": 1.962,
       "avg_mfe_r": 2.032,
-      "avg_mae_r": 0.788,
-      "avg_bars": 23.8,
+      "avg_mae_r": 0.79,
+      "avg_bars": 23.7,
       "max_dd_r": 16.02
      },
      "oos": {
-      "n": 40,
-      "win": 0.125,
-      "exp_r": -0.5168,
+      "n": 39,
+      "win": 0.128,
+      "exp_r": -0.5021,
       "ci": [
-       -1.1444,
-       0.2317
+       -1.1664,
+       0.2699
       ],
-      "pf": 0.513,
-      "avg_mfe_r": 1.794,
-      "avg_mae_r": 1.084,
-      "avg_bars": 23.1,
-      "max_dd_r": 23.88
+      "pf": 0.527,
+      "avg_mfe_r": 1.787,
+      "avg_mae_r": 1.087,
+      "avg_bars": 23.5,
+      "max_dd_r": 22.78
      }
     },
     "tp_fixed3": {
      "group": "exit",
      "desc": "Take profit at exactly 3R instead of the next supply / projection.",
      "is": {
-      "n": 85,
-      "win": 0.294,
-      "exp_r": 0.1907,
+      "n": 86,
+      "win": 0.291,
+      "exp_r": 0.1758,
       "ci": [
-       -0.2179,
-       0.5842
+       -0.1965,
+       0.5644
       ],
-      "pf": 1.275,
-      "avg_mfe_r": 1.244,
-      "avg_mae_r": 0.753,
+      "pf": 1.251,
+      "avg_mfe_r": 1.254,
+      "avg_mae_r": 0.756,
       "avg_bars": 13.2,
       "max_dd_r": 16.71
      },
      "oos": {
       "n": 37,
-      "win": 0.297,
-      "exp_r": 0.115,
+      "win": 0.324,
+      "exp_r": 0.2248,
       "ci": [
-       -0.606,
-       0.8446
+       -0.459,
+       0.9435
       ],
-      "pf": 1.137,
-      "avg_mfe_r": 1.509,
-      "avg_mae_r": 0.92,
-      "avg_bars": 14.5,
+      "pf": 1.277,
+      "avg_mfe_r": 1.534,
+      "avg_mae_r": 0.916,
+      "avg_bars": 14.7,
       "max_dd_r": 8.26
      }
     },
@@ -1415,96 +1460,96 @@
      "group": "exit",
      "desc": "Take profit just below the nearest not-removed supply zone above (W1, MN or 3M, tested ones too); skip the trade if that is under 2.5R.",
      "is": {
-      "n": 92,
-      "win": 0.228,
-      "exp_r": 0.705,
+      "n": 93,
+      "win": 0.226,
+      "exp_r": 0.6857,
       "ci": [
-       -0.0449,
-       1.6129
+       -0.0855,
+       1.5723
       ],
-      "pf": 1.911,
-      "avg_mfe_r": 2.038,
-      "avg_mae_r": 0.805,
-      "avg_bars": 24.3,
+      "pf": 1.882,
+      "avg_mfe_r": 2.039,
+      "avg_mae_r": 0.807,
+      "avg_bars": 24.2,
       "max_dd_r": 16.21
      },
      "oos": {
-      "n": 32,
-      "win": 0.094,
-      "exp_r": -0.4365,
+      "n": 31,
+      "win": 0.097,
+      "exp_r": -0.4154,
       "ci": [
-       -1.1325,
-       0.4671
+       -1.1192,
+       0.5221
       ],
-      "pf": 0.58,
+      "pf": 0.6,
       "avg_mfe_r": 2.053,
       "avg_mae_r": 1.022,
-      "avg_bars": 24.5,
-      "max_dd_r": 24.15
+      "avg_bars": 25.0,
+      "max_dd_r": 23.05
      }
     },
     "fresh_body": {
      "group": "freshness",
      "desc": "A zone counts as used only once a daily candle CLOSED inside it (wick-only touches keep it fresh).",
      "is": {
-      "n": 94,
-      "win": 0.234,
-      "exp_r": 0.7192,
+      "n": 95,
+      "win": 0.232,
+      "exp_r": 0.7001,
       "ci": [
-       -0.0471,
-       1.6184
+       -0.0641,
+       1.5849
       ],
-      "pf": 1.934,
+      "pf": 1.906,
       "avg_mfe_r": 2.037,
-      "avg_mae_r": 0.801,
-      "avg_bars": 24.3,
+      "avg_mae_r": 0.803,
+      "avg_bars": 24.1,
       "max_dd_r": 16.21
      },
      "oos": {
-      "n": 40,
-      "win": 0.125,
-      "exp_r": -0.5044,
+      "n": 39,
+      "win": 0.128,
+      "exp_r": -0.4893,
       "ci": [
-       -1.164,
-       0.2324
+       -1.1526,
+       0.2968
       ],
-      "pf": 0.539,
-      "avg_mfe_r": 1.919,
-      "avg_mae_r": 1.103,
-      "avg_bars": 25.7,
-      "max_dd_r": 23.38
+      "pf": 0.553,
+      "avg_mfe_r": 1.915,
+      "avg_mae_r": 1.105,
+      "avg_bars": 26.2,
+      "max_dd_r": 22.29
      }
     },
     "fresh_depth25": {
      "group": "freshness",
      "desc": "A zone counts as used only once price went at least 25% of the zone height inside it.",
      "is": {
-      "n": 94,
-      "win": 0.234,
-      "exp_r": 0.7192,
+      "n": 95,
+      "win": 0.232,
+      "exp_r": 0.7001,
       "ci": [
-       -0.0471,
-       1.6184
+       -0.0641,
+       1.5849
       ],
-      "pf": 1.934,
+      "pf": 1.906,
       "avg_mfe_r": 2.037,
-      "avg_mae_r": 0.801,
-      "avg_bars": 24.3,
+      "avg_mae_r": 0.803,
+      "avg_bars": 24.1,
       "max_dd_r": 16.21
      },
      "oos": {
-      "n": 40,
-      "win": 0.125,
-      "exp_r": -0.5044,
+      "n": 39,
+      "win": 0.128,
+      "exp_r": -0.4893,
       "ci": [
-       -1.164,
-       0.2324
+       -1.1526,
+       0.2968
       ],
-      "pf": 0.539,
-      "avg_mfe_r": 1.919,
-      "avg_mae_r": 1.103,
-      "avg_bars": 25.7,
-      "max_dd_r": 23.38
+      "pf": 0.553,
+      "avg_mfe_r": 1.915,
+      "avg_mae_r": 1.105,
+      "avg_bars": 26.2,
+      "max_dd_r": 22.29
      }
     },
     "cont_off": {
@@ -1589,17 +1634,17 @@
       "max_dd_r": 5.42
      },
      "oos": {
-      "n": 23,
-      "win": 0.391,
-      "exp_r": 0.3799,
+      "n": 24,
+      "win": 0.375,
+      "exp_r": 0.3221,
       "ci": [
-       -0.3853,
-       1.212
+       -0.4393,
+       1.1502
       ],
-      "pf": 1.577,
-      "avg_mfe_r": 1.667,
-      "avg_mae_r": 0.882,
-      "avg_bars": 77.0,
+      "pf": 1.478,
+      "avg_mfe_r": 1.708,
+      "avg_mae_r": 0.887,
+      "avg_bars": 80.6,
       "max_dd_r": 7.31
      }
     },
@@ -1639,160 +1684,160 @@
      "group": "filter",
      "desc": "No buy when the entry sits in the top third of the last 2 years' range.",
      "is": {
-      "n": 78,
-      "win": 0.256,
-      "exp_r": 0.9864,
+      "n": 79,
+      "win": 0.253,
+      "exp_r": 0.9601,
       "ci": [
-       0.0908,
-       2.0091
+       0.0816,
+       2.0037
       ],
-      "pf": 2.372,
-      "avg_mfe_r": 2.193,
-      "avg_mae_r": 0.764,
-      "avg_bars": 25.6,
+      "pf": 2.327,
+      "avg_mfe_r": 2.192,
+      "avg_mae_r": 0.767,
+      "avg_bars": 25.4,
       "max_dd_r": 13.78
      },
      "oos": {
-      "n": 37,
-      "win": 0.135,
-      "exp_r": -0.4596,
+      "n": 36,
+      "win": 0.139,
+      "exp_r": -0.442,
       "ci": [
-       -1.1774,
-       0.3513
+       -1.1617,
+       0.4076
       ],
-      "pf": 0.581,
+      "pf": 0.597,
       "avg_mfe_r": 2.052,
-      "avg_mae_r": 1.111,
-      "avg_bars": 27.3,
-      "max_dd_r": 22.33
+      "avg_mae_r": 1.114,
+      "avg_bars": 27.8,
+      "max_dd_r": 21.24
      }
     },
     "cancel_50": {
      "group": "filter",
      "desc": "Cancel the waiting order once price has gone half way to the target without filling it.",
      "is": {
-      "n": 85,
-      "win": 0.247,
-      "exp_r": 0.8678,
+      "n": 86,
+      "win": 0.244,
+      "exp_r": 0.845,
       "ci": [
-       0.0402,
-       1.8052
+       0.0273,
+       1.767
       ],
-      "pf": 2.156,
-      "avg_mfe_r": 2.219,
-      "avg_mae_r": 0.793,
-      "avg_bars": 26.6,
+      "pf": 2.12,
+      "avg_mfe_r": 2.217,
+      "avg_mae_r": 0.795,
+      "avg_bars": 26.3,
       "max_dd_r": 14.09
      },
      "oos": {
-      "n": 37,
-      "win": 0.108,
-      "exp_r": -0.5472,
+      "n": 36,
+      "win": 0.111,
+      "exp_r": -0.532,
       "ci": [
-       -1.267,
-       0.2707
+       -1.2551,
+       0.3106
       ],
-      "pf": 0.514,
-      "avg_mfe_r": 2.007,
-      "avg_mae_r": 1.126,
-      "avg_bars": 26.9,
-      "max_dd_r": 24.11
+      "pf": 0.528,
+      "avg_mfe_r": 2.005,
+      "avg_mae_r": 1.129,
+      "avg_bars": 27.4,
+      "max_dd_r": 23.02
      }
     },
     "market_regime": {
      "group": "filter",
      "desc": "No new buy while SPY closes below its 200-day average.",
      "is": {
-      "n": 51,
-      "win": 0.176,
-      "exp_r": 0.0288,
+      "n": 52,
+      "win": 0.173,
+      "exp_r": 0.0072,
       "ci": [
-       -0.6218,
-       0.8493
+       -0.6417,
+       0.7868
       ],
-      "pf": 1.033,
-      "avg_mfe_r": 1.582,
-      "avg_mae_r": 0.902,
-      "avg_bars": 19.0,
-      "max_dd_r": 19.91
+      "pf": 1.008,
+      "avg_mfe_r": 1.592,
+      "avg_mae_r": 0.903,
+      "avg_bars": 18.8,
+      "max_dd_r": 21.01
      },
      "oos": {
-      "n": 33,
-      "win": 0.091,
-      "exp_r": -0.8799,
+      "n": 32,
+      "win": 0.094,
+      "exp_r": -0.8733,
       "ci": [
-       -1.4197,
-       -0.3287
+       -1.4203,
+       -0.3073
       ],
-      "pf": 0.241,
-      "avg_mfe_r": 1.596,
-      "avg_mae_r": 1.142,
-      "avg_bars": 23.8,
-      "max_dd_r": 29.14
+      "pf": 0.248,
+      "avg_mfe_r": 1.581,
+      "avg_mae_r": 1.147,
+      "avg_bars": 24.3,
+      "max_dd_r": 28.05
      }
     },
     "volreg_half": {
      "group": "size",
      "desc": "Half size when the daily ATR14 is in the top 10% of its last 250 values.",
      "is": {
-      "n": 94,
-      "win": 0.234,
-      "exp_r": 0.4403,
+      "n": 95,
+      "win": 0.232,
+      "exp_r": 0.4241,
       "ci": [
-       -0.0871,
-       1.0116
+       -0.1023,
+       0.9889
       ],
-      "pf": 1.659,
+      "pf": 1.63,
       "avg_mfe_r": 2.037,
-      "avg_mae_r": 0.801,
-      "avg_bars": 24.3,
+      "avg_mae_r": 0.803,
+      "avg_bars": 24.1,
       "max_dd_r": 13.81
      },
      "oos": {
-      "n": 40,
-      "win": 0.125,
-      "exp_r": -0.4401,
+      "n": 39,
+      "win": 0.128,
+      "exp_r": -0.4234,
       "ci": [
-       -0.9914,
-       0.2522
+       -1.0145,
+       0.2987
       ],
-      "pf": 0.545,
-      "avg_mfe_r": 1.919,
-      "avg_mae_r": 1.103,
-      "avg_bars": 25.7,
-      "max_dd_r": 21.93
+      "pf": 0.561,
+      "avg_mfe_r": 1.915,
+      "avg_mae_r": 1.105,
+      "avg_bars": 26.2,
+      "max_dd_r": 20.83
      }
     },
     "split_entry": {
      "group": "size",
      "desc": "Buy half at the proximal and half at the middle of the zone (same stop and target).",
      "is": {
-      "n": 94,
-      "win": 0.234,
-      "exp_r": 0.6215,
+      "n": 95,
+      "win": 0.232,
+      "exp_r": 0.606,
       "ci": [
-       -0.0801,
-       1.4697
+       -0.1083,
+       1.4711
       ],
-      "pf": 2.029,
+      "pf": 1.999,
       "avg_mfe_r": 2.037,
-      "avg_mae_r": 0.801,
-      "avg_bars": 24.3,
+      "avg_mae_r": 0.803,
+      "avg_bars": 24.1,
       "max_dd_r": 13.68
      },
      "oos": {
-      "n": 40,
-      "win": 0.125,
-      "exp_r": -0.2363,
+      "n": 39,
+      "win": 0.128,
+      "exp_r": -0.2205,
       "ci": [
-       -0.8608,
-       0.4909
+       -0.8632,
+       0.5338
       ],
-      "pf": 0.712,
-      "avg_mfe_r": 1.919,
-      "avg_mae_r": 1.103,
-      "avg_bars": 25.7,
-      "max_dd_r": 15.92
+      "pf": 0.731,
+      "avg_mfe_r": 1.915,
+      "avg_mae_r": 1.105,
+      "avg_bars": 26.2,
+      "max_dd_r": 15.07
      }
     }
    },
