@@ -1,302 +1,302 @@
-# US top liquid (universe TOP): built by universe.py refresh_top; 4459 candidates, >= 50M USD/day 20-day median, cap 300, other universes excluded
+# US top liquid (universe TOP): built by universe.py refresh_top; 4450 candidates, >= 50M USD/day 20-day median, cap 300, other universes excluded
 symbol,name,sector,cik,exchange,dv20_musd
-SKHY,SK hynix Inc.,Information Technology,0002120882,NASDAQ,2821.6
-IREN,IREN Limited,Financials,0001878848,NASDAQ,1441.1
+SKHY,SK hynix Inc.,Information Technology,0002120882,NASDAQ,2499.0
+IREN,IREN Limited,Financials,0001878848,NASDAQ,1364.9
+NET,"Cloudflare, Inc.",Information Technology,0001477333,NYSE,1238.8
+CBRS,Cerebras Systems Inc.,Information Technology,0002021728,NASDAQ,1198.5
 SNOW,Snowflake Inc.,Information Technology,0001640147,NYSE,1152.2
-NET,"Cloudflare, Inc.",Information Technology,0001477333,NYSE,1150.6
-CBRS,Cerebras Systems Inc.,Information Technology,0002021728,NASDAQ,1034.2
-CRDO,Credo Technology Group Holding Ltd,Information Technology,0001807794,NASDAQ,928.6
-AAL,American Airlines Group Inc.,Industrials,0000006201,NASDAQ,741.8
-SOFI,"SoFi Technologies, Inc.",Financials,0001818874,NASDAQ,716.1
-NTRA,"Natera, Inc.",Health Care,0001604821,NASDAQ,660.0
-AAOI,"Applied Optoelectronics, Inc.",Information Technology,0001158114,NASDAQ,658.5
-IONQ,"IonQ, Inc.",Information Technology,0001824920,NYSE,610.3
-WULF,TeraWulf Inc.,Financials,0001083301,NASDAQ,592.4
-CRCL,"Circle Internet Group, Inc.",Financials,0001876042,NYSE,589.6
+INSM,Insmed Incorporated,Health Care,0001104506,NASDAQ,965.3
+CRDO,Credo Technology Group Holding Ltd,Information Technology,0001807794,NASDAQ,884.5
+AAL,American Airlines Group Inc.,Industrials,0000006201,NASDAQ,757.1
+ZS,"Zscaler, Inc.",Information Technology,0001713683,NASDAQ,726.8
+SOFI,"SoFi Technologies, Inc.",Financials,0001818874,NASDAQ,680.8
+IONQ,"IonQ, Inc.",Information Technology,0001824920,NYSE,623.1
 LNG,Cheniere Energy Inc,Utilities,0000003570,NYSE,584.4
-ASTS,"AST SpaceMobile, Inc.",Communication Services,0001780312,NASDAQ,578.6
-U,Unity Software Inc.,Information Technology,0001810806,NYSE,529.7
-TEAM,Atlassian Corporation,Information Technology,0001650372,NASDAQ,523.9
-RVMD,"Revolution Medicines, Inc.",Health Care,0001628171,NASDAQ,511.0
-ENTG,"Entegris, Inc.",Materials,0001101302,NASDAQ,495.2
-TSEM,Tower Semiconductor Ltd.,Information Technology,0000928876,NASDAQ,491.9
-BMNR,"BitMine Immersion Technologies, Inc.",Financials,0001829311,NYSE,491.2
-RKT,"Rocket Companies, Inc.",Financials,0001805284,NYSE,469.0
+NTRA,"Natera, Inc.",Health Care,0001604821,NASDAQ,563.2
+WULF,TeraWulf Inc.,Financials,0001083301,NASDAQ,554.0
+CRCL,"Circle Internet Group, Inc.",Financials,0001876042,NYSE,536.5
+AAOI,"Applied Optoelectronics, Inc.",Information Technology,0001158114,NASDAQ,534.3
+BMNR,"BitMine Immersion Technologies, Inc.",Financials,0001829311,NYSE,515.6
+U,Unity Software Inc.,Information Technology,0001810806,NYSE,501.5
+ASTS,"AST SpaceMobile, Inc.",Communication Services,0001780312,NASDAQ,483.2
+ENTG,"Entegris, Inc.",Materials,0001101302,NASDAQ,478.9
 CDE,"Coeur Mining, Inc.",Materials,0000215466,NYSE,468.3
-ZS,"Zscaler, Inc.",Information Technology,0001713683,NASDAQ,462.0
-RIOT,"Riot Platforms, Inc.",Financials,0001167419,NASDAQ,459.9
-RBLX,Roblox Corporation,Information Technology,0001315098,NYSE,457.3
-AXTI,AXT Inc,Information Technology,0001051627,NASDAQ,454.2
-INSM,Insmed Incorporated,Health Care,0001104506,NASDAQ,431.8
-VIK,Viking Holdings Ltd,Industrials,0001745201,NYSE,415.9
-MTSI,"MACOM Technology Solutions Holdings, Inc.",Information Technology,0001493594,NASDAQ,409.3
-APLD,Applied Digital Corporation,Information Technology,0001144879,NASDAQ,405.5
-HL,Hecla Mining Company,Materials,0000719413,NYSE,396.0
-TEM,"Tempus AI, Inc.",Information Technology,0001717115,NASDAQ,387.0
-FN,Fabrinet,Information Technology,0001408710,NYSE,385.3
-NVT,nVent Electric plc,Industrials,0001720635,NYSE,382.9
+RVMD,"Revolution Medicines, Inc.",Health Care,0001628171,NASDAQ,447.6
+TEAM,Atlassian Corporation,Information Technology,0001650372,NASDAQ,444.0
+RBLX,Roblox Corporation,Information Technology,0001315098,NYSE,434.9
+RIOT,"Riot Platforms, Inc.",Financials,0001167419,NASDAQ,433.2
+VIK,Viking Holdings Ltd,Industrials,0001745201,NYSE,429.6
+HL,Hecla Mining Company,Materials,0000719413,NYSE,398.3
+APLD,Applied Digital Corporation,Information Technology,0001144879,NASDAQ,398.1
+TSEM,Tower Semiconductor Ltd.,Information Technology,0000928876,NASDAQ,386.2
+AXTI,AXT Inc,Information Technology,0001051627,NASDAQ,380.3
 MDB,"MongoDB, Inc.",Information Technology,0001441816,NASDAQ,377.8
-MDLN,Medline Inc.,Health Care,0002046386,NASDAQ,374.1
-TLN,Talen Energy Corporation,Utilities,0001622536,NASDAQ,363.4
-RIVN,"Rivian Automotive, Inc.",Consumer Discretionary,0001874178,NASDAQ,358.8
-SMTC,Semtech Corporation,Information Technology,0000088941,NASDAQ,358.5
-SN,"SharkNinja, Inc.",Consumer Discretionary,0001957132,NYSE,346.7
-MKSI,MKS Inc.,Information Technology,0001049502,NASDAQ,341.0
-SITM,SiTime Corporation,Information Technology,0001451809,NASDAQ,340.0
-ROIV,Roivant Sciences Ltd.,Health Care,0001635088,NASDAQ,331.0
-GH,"Guardant Health, Inc.",Health Care,0001576280,NASDAQ,330.0
-BURL,"BURLINGTON STORES, INC.",Consumer Discretionary,0001579298,NYSE,324.0
-HUT,Hut 8 Corp.,Financials,0001964789,NASDAQ,323.7
-FTAI,FTAI Aviation Ltd.,Industrials,0001590364,NASDAQ,319.3
-ZM,"Zoom Communications, Inc.",Information Technology,0001585521,NASDAQ,316.2
-CRS,Carpenter Technology Corp,Materials,0000017843,NYSE,311.6
-TTMI,"TTM Technologies, Inc.",Information Technology,0001116942,NASDAQ,310.6
-AFRM,"Affirm Holdings, Inc.",Financials,0001820953,NASDAQ,307.2
-CIFR,Cipher Digital Inc.,Financials,0001819989,NASDAQ,306.1
-RBRK,"Rubrik, Inc.",Information Technology,0001943896,NYSE,305.1
-NXT,Nextpower Inc.,Information Technology,0001852131,NASDAQ,304.2
-DT,"Dynatrace, Inc.",Information Technology,0001773383,NYSE,300.1
-MOD,"Modexus Solutions, Inc.",Consumer Discretionary,0000067347,NYSE,289.1
-PATH,"UiPath, Inc.",Information Technology,0001734722,NYSE,286.8
-WWD,"Woodward, Inc.",Industrials,0000108312,NASDAQ,283.7
-HUBS,"HUBSPOT, INC.",Information Technology,0001404655,NYSE,283.6
-FWONK,Liberty Media Corporation Series C,Communication Services,0001560385,NASDAQ,283.5
-ATI,ATI Inc.,Materials,0001018963,NYSE,278.2
-DKNG,DraftKings Inc.,Consumer Discretionary,0001883685,NASDAQ,277.9
-MTZ,"MasTec, Inc.",Industrials,0000015615,NYSE,273.3
-LSCC,Lattice Semiconductor Corporation,Information Technology,0000855658,NASDAQ,268.3
-ONON,On Holding AG,Materials,0001858985,NYSE,265.9
-TOST,"Toast, Inc.",Information Technology,0001650164,NYSE,264.2
-ETSY,"Etsy, Inc.",Industrials,0001370637,NYSE,261.0
-UTHR,United Therapeutics Corporation,Health Care,0001082554,NASDAQ,260.5
-DOCN,"DigitalOcean Holdings, Inc.",Information Technology,0001582961,NYSE,260.3
-LPLA,LPL Financial Holdings Inc.,Financials,0001397911,NASDAQ,253.8
-TTD,"The Trade Desk, Inc.",Information Technology,0001671933,NASDAQ,251.6
-MP,MP Materials Corp.,Materials,0001801368,NYSE,251.3
-FROG,JFrog Ltd.,Information Technology,0001800667,NASDAQ,250.1
-TWST,Twist Bioscience Corporation,Health Care,0001581280,NASDAQ,250.0
-STRL,"Sterling Infrastructure, Inc.",Industrials,0000874238,NASDAQ,247.9
-MARA,"MARA Holdings, Inc.",Financials,0001507605,NASDAQ,247.6
-CORZ,"Core Scientific, Inc.",Financials,0001839341,NASDAQ,245.8
-NLY,Annaly Capital Management. Inc.,Real Estate,0001043219,NYSE,244.5
-S,"SentinelOne, Inc.",Information Technology,0001583708,NYSE,244.4
+TEM,"Tempus AI, Inc.",Information Technology,0001717115,NASDAQ,359.5
+TLN,Talen Energy Corporation,Utilities,0001622536,NASDAQ,352.5
+ZM,"Zoom Communications, Inc.",Information Technology,0001585521,NASDAQ,351.7
+MDLN,Medline Inc.,Health Care,0002046386,NASDAQ,348.1
+PATH,"UiPath, Inc.",Information Technology,0001734722,NYSE,343.7
+ROIV,Roivant Sciences Ltd.,Health Care,0001635088,NASDAQ,335.6
+MTSI,"MACOM Technology Solutions Holdings, Inc.",Information Technology,0001493594,NASDAQ,331.6
+RIVN,"Rivian Automotive, Inc.",Consumer Discretionary,0001874178,NASDAQ,323.6
+LSCC,Lattice Semiconductor Corporation,Information Technology,0000855658,NASDAQ,320.3
+FN,Fabrinet,Information Technology,0001408710,NYSE,318.8
+RBRK,"Rubrik, Inc.",Information Technology,0001943896,NYSE,317.2
+HUT,Hut 8 Corp.,Financials,0001964789,NASDAQ,316.1
+MKSI,MKS Inc.,Information Technology,0001049502,NASDAQ,312.0
+SMTC,Semtech Corporation,Information Technology,0000088941,NASDAQ,310.6
+CIFR,Cipher Digital Inc.,Financials,0001819989,NASDAQ,300.6
+BURL,"BURLINGTON STORES, INC.",Consumer Discretionary,0001579298,NYSE,299.2
+AFRM,"Affirm Holdings, Inc.",Financials,0001820953,NASDAQ,295.1
+S,"SentinelOne, Inc.",Information Technology,0001583708,NYSE,287.4
+GH,"Guardant Health, Inc.",Health Care,0001576280,NASDAQ,286.7
+ATI,ATI Inc.,Materials,0001018963,NYSE,286.1
+SITM,SiTime Corporation,Information Technology,0001451809,NASDAQ,285.0
+TTD,"The Trade Desk, Inc.",Information Technology,0001671933,NASDAQ,278.2
+NVT,nVent Electric plc,Industrials,0001720635,NYSE,277.3
+WWD,"Woodward, Inc.",Industrials,0000108312,NASDAQ,275.6
+FWONK,Liberty Media Corporation Series C,Communication Services,0001560385,NASDAQ,274.6
+CRS,Carpenter Technology Corp,Materials,0000017843,NYSE,272.4
+FTAI,FTAI Aviation Ltd.,Industrials,0001590364,NASDAQ,257.6
+UTHR,United Therapeutics Corporation,Health Care,0001082554,NASDAQ,255.5
+MP,MP Materials Corp.,Materials,0001801368,NYSE,251.7
+TOST,"Toast, Inc.",Information Technology,0001650164,NYSE,251.6
+DT,"Dynatrace, Inc.",Information Technology,0001773383,NYSE,250.8
+MTZ,"MasTec, Inc.",Industrials,0000015615,NYSE,249.8
+FROG,JFrog Ltd.,Information Technology,0001800667,NASDAQ,245.7
+DKNG,DraftKings Inc.,Consumer Discretionary,0001883685,NASDAQ,245.1
 RPRX,Royalty Pharma plc,Health Care,0001802768,NASDAQ,244.0
-CPNG,"Coupang, Inc.",Consumer Discretionary,0001834584,NYSE,243.9
-AU,AngloGold Ashanti plc,Materials,0001973832,NYSE,241.9
-AGNC,AGNC Investment Corp.,Real Estate,0001423689,NASDAQ,240.0
-NBIX,"Neurocrine Biosciences, Inc.",Health Care,0000914475,NASDAQ,238.1
-QXO,"QXO, Inc.",Industrials,0001236275,NYSE,237.0
-W,Wayfair Inc.,Consumer Discretionary,0001616707,NYSE,234.6
-DINO,HF Sinclair Corporation,Industrials,0001915657,NYSE,233.6
-HIMS,"Hims & Hers Health, Inc.",Health Care,0001773751,NYSE,228.0
-DKS,"Dick's Sporting Goods, Inc.",Consumer Discretionary,0001089063,NYSE,225.1
-ONTO,Onto Innovation Inc.,Information Technology,0000704532,NYSE,224.9
-FIG,"Figma, Inc.",Information Technology,0001579878,NYSE,224.4
-BBIO,"BridgeBio Pharma, Inc.",Health Care,0001743881,NASDAQ,224.1
-JHX,James Hardie Industries plc,Materials,0001159152,NYSE,217.4
-GKOS,Glaukos Corporation,Health Care,0001192448,NYSE,217.4
-ONDS,Ondas Inc.,Information Technology,0001646188,NASDAQ,216.3
-THC,Tenet Healthcare Corporation New,Health Care,0000070318,NYSE,215.5
-WCC,Wesco International Inc.,Industrials,0000929008,NYSE,215.5
-CART,Maplebear Inc.,Industrials,0001579091,NASDAQ,213.9
-EAT,"Brinker International, Inc.",Consumer Discretionary,0000703351,NYSE,213.2
-SGI,Somnigroup International Inc.,Consumer Discretionary,0001206264,NYSE,211.5
-CTVA,"Corteva, Inc.",Consumer Staples,0001755672,NYSE,210.7
-ITT,ITT Inc.,Industrials,0000216228,NYSE,208.2
-SNAP,Snap Inc.,Information Technology,0001564408,NYSE,208.1
-XPO,"XPO, Inc.",Industrials,0001166003,NYSE,207.0
-OKLO,Oklo Inc.,Utilities,0001849056,NYSE,206.8
-RRX,Regal Rexnord Corporation,Industrials,0000082811,NYSE,206.5
-BJ,"BJs Wholesale Club Holdings, Inc.",Consumer Discretionary,0001531152,NYSE,206.4
-FTI,TechnipFMC plc Ordinary Share,Industrials,0001681459,NYSE,205.8
-FPS,"Forgent Power Solutions, Inc.",Industrials,0002080126,NYSE,205.5
-SCCO,Southern Copper Corporation,Materials,0001001838,NYSE,205.5
-BRK.A,Berkshire Hathaway Inc.,Financials,0001067983,NYSE,205.4
-ET,Energy Transfer LP,Utilities,0001276187,NYSE,205.2
-SUNB,"Sunbelt Rentals Holdings, Inc.",Industrials,0002083785,NYSE,204.3
-RIG,Transocean LTD.,Energy,0001451505,NYSE,204.3
-PINS,"Pinterest, Inc.",Information Technology,0001506293,NYSE,203.3
-MDGL,"Madrigal Pharmaceuticals, Inc.",Health Care,0001157601,NASDAQ,201.3
-ADT,ADT Inc.,Industrials,0001703056,NYSE,199.9
-AS,"Amer Sports, Inc.",Consumer Discretionary,0001988894,NYSE,199.7
-HALO,"Halozyme Therapeutics, Inc.",Health Care,0001159036,NASDAQ,198.7
-ARMK,ARAMARK,Consumer Discretionary,0001584509,NYSE,194.6
-PR,Permian Resources Corporation,Energy,0001658566,NYSE,194.0
-USFD,US Foods Holding Corp.,Consumer Staples,0001665918,NYSE,193.2
-VFC,V.F. Corporation,Consumer Discretionary,0000103379,NYSE,188.8
-MANH,"Manhattan Associates, Inc.",Information Technology,0001056696,NASDAQ,187.2
-ZETA,Zeta Global Holdings Corp.,Information Technology,0001851003,NYSE,186.4
-CROX,"Crocs, Inc.",Materials,0001334036,NASDAQ,183.7
-PRAX,"Praxis Precision Medicines, Inc.",Health Care,0001689548,NASDAQ,183.3
-EPAM,"EPAM SYSTEMS, INC.",Information Technology,0001352010,NYSE,183.0
-VIAV,Viavi Solutions Inc.,Information Technology,0000912093,NASDAQ,182.8
-SFM,"Sprouts Farmers Market, Inc.",Consumer Staples,0001575515,NASDAQ,181.1
-DUOL,"Duolingo, Inc.",Information Technology,0001562088,NASDAQ,181.0
-PFGC,Performance Food Group Company,Consumer Staples,0001618673,NYSE,180.1
-CHYM,"Chime Financial, Inc.",Financials,0001795586,NASDAQ,179.0
-KNX,Knight-Swift Transportation Holdings Inc.,Industrials,0001492691,NYSE,178.9
-TW,Tradeweb Markets Inc.,Financials,0001758730,NASDAQ,178.5
-BRZE,"Braze, Inc.",Information Technology,0001676238,NASDAQ,178.3
-OVV,Ovintiv Inc.,Energy,0001792580,NYSE,176.9
-PAYC,"PAYCOM SOFTWARE, INC.",Information Technology,0001590955,NYSE,176.0
-LYFT,"Lyft, Inc.",Industrials,0001759509,NASDAQ,175.8
-QLYS,"Qualys, Inc.",Information Technology,0001107843,NASDAQ,175.7
-CELH,"Celsius Holdings, Inc.",Consumer Staples,0001341766,NASDAQ,175.5
-ESTC,Elastic N.V.,Information Technology,0001707753,NYSE,174.2
-DOCU,"DocuSign, Inc.",Information Technology,0001261333,NASDAQ,173.7
-HNGE,"Hinge Health, Inc.",Information Technology,0001673743,NYSE,172.8
-TXRH,"Texas Roadhouse, Inc.",Consumer Discretionary,0001289460,NASDAQ,172.8
-AA,Alcoa Corporation,Materials,0001675149,NYSE,171.1
-WSO,"Watsco, Inc.",Industrials,0000105016,NYSE,170.8
-PCOR,"Procore Technologies, Inc.",Information Technology,0001611052,NYSE,170.5
-DBX,"Dropbox, Inc.",Information Technology,0001467623,NASDAQ,169.4
-CAVA,"CAVA Group, Inc.",Consumer Discretionary,0001639438,NYSE,169.3
-BMRN,BioMarin Pharmaceutical Inc.,Health Care,0001048477,NASDAQ,168.7
-ASND,Ascendis Pharma A/S Ordinary Share,Health Care,0001612042,NASDAQ,168.5
-MOH,"Molina Healthcare, Inc.",Financials,0001179929,NYSE,168.4
-SIMO,Silicon Motion Technology Corporation,Information Technology,0001329394,NASDAQ,167.3
-ANF,Abercrombie & Fitch Co.,Consumer Discretionary,0001018840,NYSE,166.6
-BWXT,"BWX Technologies, Inc.",Industrials,0001486957,NYSE,166.2
-SYNA,Synaptics Incorporated,Information Technology,0000817720,NASDAQ,164.8
-GME,GameStop Corp. Class A,Consumer Discretionary,0001326380,NYSE,164.7
-TXG,"10x Genomics, Inc.",Information Technology,0001770787,NASDAQ,164.7
-ICLR,ICON plc,Health Care,0001060955,NASDAQ,164.6
-PBR.A,Petroleo Brasileiro S.A.-Petrobras,Energy,0001119639,NYSE,163.9
-UNM,Unum Group,Financials,0000005513,NYSE,163.7
-RGTI,"Rigetti Computing, Inc.",Information Technology,0001838359,NASDAQ,163.7
-CLF,Cleveland-Cliffs Inc.,Materials,0000764065,NYSE,163.6
-GFS,GlobalFoundries Inc.,Information Technology,0001709048,NASDAQ,163.6
-WING,Wingstop Inc.,Consumer Discretionary,0001636222,NASDAQ,163.5
-CAG,"Conagra Brands, Inc.",Consumer Staples,0000023217,NYSE,162.4
-RGLD,"Royal Gold, Inc.",Financials,0000085535,NASDAQ,161.5
-FIVE,"Five Below, Inc.",Consumer Discretionary,0001177609,NASDAQ,161.4
-RGEN,Repligen Corporation,Health Care,0000730272,NASDAQ,161.3
-FRO,Frontline Plc,Industrials,0000913290,NYSE,160.4
+MARA,"MARA Holdings, Inc.",Financials,0001507605,NASDAQ,242.1
+NLY,Annaly Capital Management. Inc.,Real Estate,0001043219,NYSE,239.6
+STRL,"Sterling Infrastructure, Inc.",Industrials,0000874238,NASDAQ,237.7
+TTMI,"TTM Technologies, Inc.",Information Technology,0001116942,NASDAQ,237.3
+ETSY,"Etsy, Inc.",Industrials,0001370637,NYSE,237.0
+HUBS,"HUBSPOT, INC.",Information Technology,0001404655,NYSE,235.1
+AGNC,AGNC Investment Corp.,Real Estate,0001423689,NASDAQ,231.5
+NBIX,"Neurocrine Biosciences, Inc.",Health Care,0000914475,NASDAQ,230.3
+TECH,Bio-Techne Corp,Health Care,0000842023,NASDAQ,230.3
+DKS,"Dick's Sporting Goods, Inc.",Consumer Discretionary,0001089063,NYSE,227.5
+ONON,On Holding AG,Materials,0001858985,NYSE,227.0
+DOCN,"DigitalOcean Holdings, Inc.",Information Technology,0001582961,NYSE,226.3
+MOD,"Modexus Solutions, Inc.",Consumer Discretionary,0000067347,NYSE,221.6
+PRAX,"Praxis Precision Medicines, Inc.",Health Care,0001689548,NASDAQ,219.6
+QXO,"QXO, Inc.",Industrials,0001236275,NYSE,218.6
+TWST,Twist Bioscience Corporation,Health Care,0001581280,NASDAQ,218.6
+JHX,James Hardie Industries plc,Materials,0001159152,NYSE,216.4
+NXT,Nextpower Inc.,Information Technology,0001852131,NASDAQ,214.6
+BILL,"BILL Holdings, Inc.",Information Technology,0001786352,NYSE,213.2
+SCCO,Southern Copper Corporation,Materials,0001001838,NYSE,211.1
+SUNB,"Sunbelt Rentals Holdings, Inc.",Industrials,0002083785,NYSE,210.7
+GKOS,Glaukos Corporation,Health Care,0001192448,NYSE,209.2
+CHYM,"Chime Financial, Inc.",Financials,0001795586,NASDAQ,208.7
+RIG,Transocean LTD.,Energy,0001451505,NYSE,206.0
+PINS,"Pinterest, Inc.",Information Technology,0001506293,NYSE,204.2
+FTI,TechnipFMC plc Ordinary Share,Industrials,0001681459,NYSE,202.5
+ITT,ITT Inc.,Industrials,0000216228,NYSE,202.2
+BRK.A,Berkshire Hathaway Inc.,Financials,0001067983,NYSE,201.5
+LPLA,LPL Financial Holdings Inc.,Financials,0001397911,NASDAQ,201.4
+AU,AngloGold Ashanti plc,Materials,0001973832,NYSE,199.8
+BBIO,"BridgeBio Pharma, Inc.",Health Care,0001743881,NASDAQ,199.0
+BJ,"BJs Wholesale Club Holdings, Inc.",Consumer Discretionary,0001531152,NYSE,199.0
+DBX,"Dropbox, Inc.",Information Technology,0001467623,NASDAQ,198.0
+WCC,Wesco International Inc.,Industrials,0000929008,NYSE,196.3
+ONTO,Onto Innovation Inc.,Information Technology,0000704532,NYSE,196.1
+XPO,"XPO, Inc.",Industrials,0001166003,NYSE,194.7
+PR,Permian Resources Corporation,Energy,0001658566,NYSE,191.9
+ZETA,Zeta Global Holdings Corp.,Information Technology,0001851003,NYSE,191.7
+USFD,US Foods Holding Corp.,Consumer Staples,0001665918,NYSE,191.4
+ASND,Ascendis Pharma A/S Ordinary Share,Health Care,0001612042,NASDAQ,190.4
+NTSK,"Netskope, Inc.",Information Technology,0002063196,NASDAQ,189.9
+SNAP,Snap Inc.,Information Technology,0001564408,NYSE,188.1
+CORZ,"Core Scientific, Inc.",Financials,0001839341,NASDAQ,187.6
+CPNG,"Coupang, Inc.",Consumer Discretionary,0001834584,NYSE,186.8
+CTVA,"Corteva, Inc.",Consumer Staples,0001755672,NYSE,186.5
+DINO,HF Sinclair Corporation,Industrials,0001915657,NYSE,186.5
+QLYS,"Qualys, Inc.",Information Technology,0001107843,NASDAQ,185.3
+THC,Tenet Healthcare Corporation New,Health Care,0000070318,NYSE,184.6
+SGI,Somnigroup International Inc.,Consumer Discretionary,0001206264,NYSE,183.7
+SYNA,Synaptics Incorporated,Information Technology,0000817720,NASDAQ,183.6
+ANF,Abercrombie & Fitch Co.,Consumer Discretionary,0001018840,NYSE,183.5
+FIVE,"Five Below, Inc.",Consumer Discretionary,0001177609,NASDAQ,183.1
+RGTI,"Rigetti Computing, Inc.",Information Technology,0001838359,NASDAQ,183.1
+CAG,"Conagra Brands, Inc.",Consumer Staples,0000023217,NYSE,182.9
+FIG,"Figma, Inc.",Information Technology,0001579878,NYSE,182.0
+TIGO,Millicom International Cellular S.A.,Communication Services,0000912958,NASDAQ,181.5
+PAYC,"PAYCOM SOFTWARE, INC.",Information Technology,0001590955,NYSE,181.1
+CELH,"Celsius Holdings, Inc.",Consumer Staples,0001341766,NASDAQ,180.9
+DOCU,"DocuSign, Inc.",Information Technology,0001261333,NASDAQ,180.2
+EAT,"Brinker International, Inc.",Consumer Discretionary,0000703351,NYSE,180.1
+HIMS,"Hims & Hers Health, Inc.",Health Care,0001773751,NYSE,179.7
+HALO,"Halozyme Therapeutics, Inc.",Health Care,0001159036,NASDAQ,179.6
+ONDS,Ondas Inc.,Information Technology,0001646188,NASDAQ,179.1
+CART,Maplebear Inc.,Industrials,0001579091,NASDAQ,178.4
+ARMK,ARAMARK,Consumer Discretionary,0001584509,NYSE,177.1
+PCOR,"Procore Technologies, Inc.",Information Technology,0001611052,NYSE,176.4
+W,Wayfair Inc.,Consumer Discretionary,0001616707,NYSE,176.0
+OKLO,Oklo Inc.,Utilities,0001849056,NYSE,175.2
+VFC,V.F. Corporation,Consumer Discretionary,0000103379,NYSE,175.1
+ADT,ADT Inc.,Industrials,0001703056,NYSE,174.6
+FPS,"Forgent Power Solutions, Inc.",Industrials,0002080126,NYSE,174.3
+CROX,"Crocs, Inc.",Materials,0001334036,NASDAQ,173.7
+AS,"Amer Sports, Inc.",Consumer Discretionary,0001988894,NYSE,170.9
+RRX,Regal Rexnord Corporation,Industrials,0000082811,NYSE,170.0
+VRNS,"Varonis Systems, Inc.",Information Technology,0001361113,NASDAQ,169.0
+WSO,"Watsco, Inc.",Industrials,0000105016,NYSE,168.3
+TXRH,"Texas Roadhouse, Inc.",Consumer Discretionary,0001289460,NASDAQ,166.9
+AA,Alcoa Corporation,Materials,0001675149,NYSE,166.6
+DUOL,"Duolingo, Inc.",Information Technology,0001562088,NASDAQ,166.6
+LYFT,"Lyft, Inc.",Industrials,0001759509,NASDAQ,165.4
+AHR,"American Healthcare REIT, Inc.",Real Estate,0001632970,NYSE,165.2
+EPAM,"EPAM SYSTEMS, INC.",Information Technology,0001352010,NYSE,165.0
+SSNC,"SS&C Technologies Holdings, Inc.",Information Technology,0001402436,NASDAQ,164.8
+ICLR,ICON plc,Health Care,0001060955,NASDAQ,164.7
+KYMR,"Kymera Therapeutics, Inc.",Health Care,0001815442,NASDAQ,164.3
+ESTC,Elastic N.V.,Information Technology,0001707753,NYSE,163.8
+OVV,Ovintiv Inc.,Energy,0001792580,NYSE,163.6
+GME,GameStop Corp. Class A,Consumer Discretionary,0001326380,NYSE,163.1
+CLF,Cleveland-Cliffs Inc.,Materials,0000764065,NYSE,163.0
+RRC,Range Resources Corp,Energy,0000315852,NYSE,161.4
+M,Macy's Inc.,Consumer Discretionary,0000794367,NYSE,160.8
 OWL,Blue Owl Capital Inc.,Financials,0001823945,NYSE,160.4
-TIGO,Millicom International Cellular S.A.,Communication Services,0000912958,NASDAQ,160.3
-EXEL,"Exelixis, Inc.",Health Care,0000939767,NASDAQ,159.8
-SNX,TD SYNNEX Corporation,Industrials,0001177394,NYSE,159.8
-VRNS,"Varonis Systems, Inc.",Information Technology,0001361113,NASDAQ,159.7
+GAP,"The Gap, Inc.",Consumer Discretionary,0000039911,NYSE,159.9
+MDGL,"Madrigal Pharmaceuticals, Inc.",Health Care,0001157601,NASDAQ,159.6
 ELF,"e.l.f. Beauty, Inc.",Consumer Staples,0001600033,NYSE,159.6
-CNH,CNH INDUSTRIAL N.V.,Industrials,0001567094,NYSE,159.5
-NTNX,"Nutanix, Inc.",Information Technology,0001618732,NASDAQ,159.5
-CLH,"Clean Harbors, Inc",Industrials,0000822818,NYSE,159.4
-AMRZ,Amrize Ltd,Materials,0002035989,NYSE,156.4
-BTSG,"BrightSpring Health Services, Inc.",Health Care,0001865782,NASDAQ,155.3
-SSNC,"SS&C Technologies Holdings, Inc.",Information Technology,0001402436,NASDAQ,154.6
-GAP,"The Gap, Inc.",Consumer Discretionary,0000039911,NYSE,154.3
-JAZZ,Jazz Pharmaceuticals plc,Health Care,0001232524,NASDAQ,153.9
-MHK,"Mohawk Industries, Inc.",Consumer Discretionary,0000851968,NYSE,153.7
-AHR,"American Healthcare REIT, Inc.",Real Estate,0001632970,NYSE,152.9
-BAH,Booz Allen Hamilton Holding Corporation,Industrials,0001443646,NYSE,152.5
-RRC,Range Resources Corp,Energy,0000315852,NYSE,151.8
-BROS,Dutch Bros Inc.,Consumer Discretionary,0001866581,NYSE,151.8
-SEI,"Solaris Energy Infrastructure, Inc.",Industrials,0001697500,NYSE,151.8
+KNX,Knight-Swift Transportation Holdings Inc.,Industrials,0001492691,NYSE,158.1
+BWXT,"BWX Technologies, Inc.",Industrials,0001486957,NYSE,157.4
+TW,Tradeweb Markets Inc.,Financials,0001758730,NASDAQ,155.9
+HNGE,"Hinge Health, Inc.",Information Technology,0001673743,NYSE,155.8
+VIAV,Viavi Solutions Inc.,Information Technology,0000912093,NASDAQ,154.9
+CNH,CNH INDUSTRIAL N.V.,Industrials,0001567094,NYSE,153.5
+NTNX,"Nutanix, Inc.",Information Technology,0001618732,NASDAQ,153.4
+RGLD,"Royal Gold, Inc.",Financials,0000085535,NASDAQ,153.3
+WING,Wingstop Inc.,Consumer Discretionary,0001636222,NASDAQ,152.1
+VSXY,Victorias Secret & Co.,Consumer Discretionary,0001856437,NYSE,152.1
+CHWY,"Chewy, Inc.",Consumer Discretionary,0001766502,NYSE,152.0
+GWRE,"GUIDEWIRE SOFTWARE, INC.",Information Technology,0001528396,NYSE,151.5
 ELAN,Elanco Animal Health Incorporated,Health Care,0001739104,NYSE,151.1
-TRU,TransUnion,Industrials,0001552033,NYSE,150.6
-SANM,Sanmina Corporation,Information Technology,0000897723,NASDAQ,150.3
-KYMR,"Kymera Therapeutics, Inc.",Health Care,0001815442,NASDAQ,149.9
-MTCH,"Match Group, Inc.",Information Technology,0000891103,NASDAQ,148.6
+CGON,"CG Oncology, Inc.",Health Care,0001991792,NASDAQ,151.1
+MOH,"Molina Healthcare, Inc.",Financials,0001179929,NYSE,151.1
+SEI,"Solaris Energy Infrastructure, Inc.",Industrials,0001697500,NYSE,150.7
+JAZZ,Jazz Pharmaceuticals plc,Health Care,0001232524,NASDAQ,150.2
+AMRZ,Amrize Ltd,Materials,0002035989,NYSE,149.5
+EXEL,"Exelixis, Inc.",Health Care,0000939767,NASDAQ,149.3
+QBTS,D-Wave Quantum Inc.,Information Technology,0001907982,NASDAQ,149.0
+MEDP,"Medpace Holdings, Inc.",Health Care,0001668397,NASDAQ,148.5
 JLL,"Jones Lang LaSalle, Inc.",Real Estate,0001037976,NYSE,147.7
-CPB,The Campbell's Company,Consumer Staples,0000016732,NASDAQ,147.6
-KTOS,"Kratos Defense & Security Solutions, Inc.",Industrials,0001069258,NASDAQ,147.2
-VSXY,Victorias Secret & Co.,Consumer Discretionary,0001856437,NYSE,146.4
-MEDP,"Medpace Holdings, Inc.",Health Care,0001668397,NASDAQ,146.1
-ENPH,"Enphase Energy, Inc.",Information Technology,0001463101,NASDAQ,145.6
-AEIS,"Advanced Energy Industries, Inc.",Information Technology,0000927003,NASDAQ,144.3
-QGEN,QIAGEN N.V.,Health Care,0001015820,NYSE,144.3
-RYTM,"Rhythm Pharmaceuticals, Inc.",Health Care,0001649904,NASDAQ,144.2
-ONC,BeOne Medicines Ltd.,Health Care,0001651308,NASDAQ,143.3
-CAKE,Cheesecake Factory Incorporated (The),Consumer Discretionary,0000887596,NASDAQ,143.2
-CHWY,"Chewy, Inc.",Consumer Discretionary,0001766502,NYSE,142.7
-OSCR,"Oscar Health, Inc.",Financials,0001568651,NYSE,142.4
-AMKR,"Amkor Technology, Inc.",Information Technology,0001047127,NASDAQ,142.1
-CRBG,"Corebridge Financial, Inc.",Financials,0001889539,NYSE,141.7
-TOL,"Toll Brothers, Inc.",Industrials,0000794170,NYSE,141.1
-PBF,PBF ENERGY INC.,Energy,0001534504,NYSE,140.9
-GWRE,"GUIDEWIRE SOFTWARE, INC.",Information Technology,0001528396,NYSE,140.8
-SOLS,Solstice Advanced Materials Inc.,Materials,0002064953,NASDAQ,140.5
-QBTS,D-Wave Quantum Inc.,Information Technology,0001907982,NASDAQ,140.1
-VG,"Venture Global, Inc.",Utilities,0002007855,NYSE,140.0
-NYT,New York Times Co.,Communication Services,0000071691,NYSE,139.7
-USAR,"USA Rare Earth, Inc.",Materials,0001970622,NASDAQ,139.4
-BBWI,"Bath & Body Works, Inc.",Consumer Discretionary,0000701985,NYSE,139.1
-HZN,Bright Horizon Energy Corporation,Utilities,0001130464,NYSE,138.8
-IOT,Samsara Inc.,Information Technology,0001642896,NYSE,138.0
-VSAT,"ViaSat, Inc.",Communication Services,0000797721,NASDAQ,137.4
-BILL,"BILL Holdings, Inc.",Information Technology,0001786352,NYSE,136.9
-RGA,"Reinsurance Group of America, Incorporated",Financials,0000898174,NYSE,136.8
-AXSM,"Axsome Therapeutics, Inc.",Health Care,0001579428,NASDAQ,136.7
-LTH,"Life Time Group Holdings, Inc.",Consumer Discretionary,0001869198,NYSE,136.6
-CSL,"Carlisle Companies, Inc.",Materials,0000790051,NYSE,136.5
-XP,XP Inc.,Financials,0001787425,NASDAQ,136.4
-FCNCA,"First Citizens BancShares, Inc.",Financials,0000798941,NASDAQ,136.2
-DY,"Dycom Industries, Inc.",Industrials,0000067215,NYSE,135.8
-FUTU,Futu Holdings Limited,Financials,0001754581,NASDAQ,135.2
-TFX,Teleflex Incorporated,Health Care,0000096943,NYSE,134.6
-RS,"Reliance, Inc.",Industrials,0000861884,NYSE,134.3
-M,Macy's Inc.,Consumer Discretionary,0000794367,NYSE,134.0
-AVAV,"AeroVironment, Inc.",Industrials,0001368622,NASDAQ,132.6
-RNR,RenaissanceRe Holdings Ltd.,Financials,0000913144,NYSE,132.1
-HEI,HEICO Corporation,Industrials,0000046619,NYSE,132.0
-ALLY,Ally Financial Inc.,Financials,0000040729,NYSE,131.8
-AEHR,Aehr Test Systems,Information Technology,0001040470,NASDAQ,131.7
-MKL,Markel Group Inc.,Financials,0001096343,NYSE,131.6
-COMP,"Compass, Inc.",Real Estate,0001563190,NYSE,131.0
-TGTX,"TG Therapeutics, Inc.",Health Care,0001001316,NASDAQ,130.8
-BWA,BorgWarner Inc.,Consumer Discretionary,0000908255,NYSE,130.8
-WRBY,Warby Parker Inc.,Health Care,0001504776,NYSE,130.5
-SCI,Service Corporation International,Consumer Discretionary,0000089089,NYSE,130.4
-PRMB,Primo Brands Corporation,Consumer Staples,0002042694,NYSE,130.0
-GGG,Graco Inc,Industrials,0000042888,NYSE,129.9
-FBIN,"Fortune Brands Innovations, Inc.",Materials,0001519751,NYSE,129.4
-SIRI,SiriusXM Holdings Inc.,Communication Services,0000908937,NASDAQ,129.4
-CW,Curtiss-Wright Corp.,Industrials,0000026324,NYSE,129.4
-APG,APi Group Corporation,Industrials,0001796209,NYSE,129.1
-ASST,"Strive, Inc.",Financials,0001920406,NASDAQ,129.0
-SMR,NuScale Power Corporation,Industrials,0001822966,NYSE,128.9
-TAP,Molson Coors Beverage Company Class B,Consumer Staples,0000024545,NYSE,128.2
-NTSK,"Netskope, Inc.",Information Technology,0002063196,NASDAQ,128.0
-TENB,"Tenable Holdings, Inc.",Information Technology,0001660280,NASDAQ,127.9
-SUI,"Sun Communities, Inc",Real Estate,0000912593,NYSE,127.5
-MXL,"MaxLinear, Inc.",Information Technology,0001288469,NASDAQ,127.4
-MUSA,MURPHY USA INC.,Consumer Discretionary,0001573516,NYSE,127.4
-CCC,CCC Intelligent Solutions Holdings Inc.,Information Technology,0001818201,NASDAQ,127.1
-CG,The Carlyle Group Inc.,Financials,0001527166,NASDAQ,127.0
-BRKR,Bruker Corporation,Information Technology,0001109354,NASDAQ,125.8
-KVYO,"Klaviyo, Inc.",Information Technology,0001835830,NYSE,125.8
-CGON,"CG Oncology, Inc.",Health Care,0001991792,NASDAQ,125.5
-VOYA,"VOYA FINANCIAL, INC.",Financials,0001535929,NYSE,125.3
-GLXY,Galaxy Digital Inc.,Financials,0001859392,NASDAQ,124.6
-EQH,"Equitable Holdings, Inc.",Financials,0001333986,NYSE,124.3
-EHC,Encompass Health Corporation,Health Care,0000785161,NYSE,124.2
-FORM,"FormFactor, Inc. FormFactor, Inc.",Information Technology,0001039399,NASDAQ,124.0
-OLLI,"Ollie's Bargain Outlet Holdings, Inc.",Consumer Discretionary,0001639300,NASDAQ,123.7
-FND,"Floor & Decor Holdings, Inc.",Consumer Discretionary,0001507079,NYSE,123.1
-COKE,"Coca-Cola Consolidated, Inc.",Consumer Staples,0000317540,NASDAQ,122.9
-AR,ANTERO RESOURCES CORPORATION,Energy,0001433270,NYSE,122.7
-POOL,Pool Corporation,Industrials,0000945841,NASDAQ,122.4
-CLSK,"CleanSpark, Inc.",Financials,0000827876,NASDAQ,120.4
-OC,Owens Corning,Materials,0001370946,NYSE,119.5
-EPD,Enterprise Products Partners L.P.,Utilities,0001061219,NYSE,119.5
-PCTY,Paylocity Holding Corporation,Information Technology,0001591698,NASDAQ,118.7
-RPM,"RPM International, Inc.",Materials,0000110621,NYSE,118.5
+CPB,The Campbell's Company,Consumer Staples,0000016732,NASDAQ,147.5
+USAR,"USA Rare Earth, Inc.",Materials,0001970622,NASDAQ,145.9
+IOT,Samsara Inc.,Information Technology,0001642896,NYSE,144.3
+SCI,Service Corporation International,Consumer Discretionary,0000089089,NYSE,144.0
+BRZE,"Braze, Inc.",Information Technology,0001676238,NASDAQ,142.9
+CAVA,"CAVA Group, Inc.",Consumer Discretionary,0001639438,NYSE,142.3
+CAKE,Cheesecake Factory Incorporated (The),Consumer Discretionary,0000887596,NASDAQ,140.6
+SANM,Sanmina Corporation,Information Technology,0000897723,NASDAQ,139.9
+BTSG,"BrightSpring Health Services, Inc.",Health Care,0001865782,NASDAQ,138.2
+BMRN,BioMarin Pharmaceutical Inc.,Health Care,0001048477,NASDAQ,137.8
+TOL,"Toll Brothers, Inc.",Industrials,0000794170,NYSE,137.7
+ACM,Aecom,Industrials,0000868857,NYSE,137.6
+HZN,Bright Horizon Energy Corporation,Utilities,0001130464,NYSE,136.4
+SFM,"Sprouts Farmers Market, Inc.",Consumer Staples,0001575515,NASDAQ,136.0
+GFS,GlobalFoundries Inc.,Information Technology,0001709048,NASDAQ,135.8
+SLS,"SELLAS Life Sciences Group, Inc.",Health Care,0001390478,NASDAQ,134.9
+SUI,"Sun Communities, Inc",Real Estate,0000912593,NYSE,134.9
+BSP,Bending Spoons S.p.A.,Information Technology,0002004711,NASDAQ,134.9
+CSL,"Carlisle Companies, Inc.",Materials,0000790051,NYSE,134.8
+PBR.A,Petroleo Brasileiro S.A.-Petrobras,Energy,0001119639,NYSE,134.8
+VG,"Venture Global, Inc.",Utilities,0002007855,NYSE,134.0
+CLH,"Clean Harbors, Inc",Industrials,0000822818,NYSE,133.5
+FRO,Frontline Plc,Industrials,0000913290,NYSE,132.8
+HEI,HEICO Corporation,Industrials,0000046619,NYSE,132.6
+TRU,TransUnion,Industrials,0001552033,NYSE,132.5
+PFGC,Performance Food Group Company,Consumer Staples,0001618673,NYSE,132.4
+TGTX,"TG Therapeutics, Inc.",Health Care,0001001316,NASDAQ,131.9
+MTCH,"Match Group, Inc.",Information Technology,0000891103,NASDAQ,131.7
+CRBG,"Corebridge Financial, Inc.",Financials,0001889539,NYSE,131.3
+GGG,Graco Inc,Industrials,0000042888,NYSE,130.8
+AES,AES Corporation,Utilities,0000874761,NYSE,130.8
+XP,XP Inc.,Financials,0001787425,NASDAQ,130.5
+PBF,PBF ENERGY INC.,Energy,0001534504,NYSE,130.1
+TENB,"Tenable Holdings, Inc.",Information Technology,0001660280,NASDAQ,129.9
+DY,"Dycom Industries, Inc.",Industrials,0000067215,NYSE,129.8
+OLLI,"Ollie's Bargain Outlet Holdings, Inc.",Consumer Discretionary,0001639300,NASDAQ,129.8
+AEIS,"Advanced Energy Industries, Inc.",Information Technology,0000927003,NASDAQ,129.8
+ALLY,Ally Financial Inc.,Financials,0000040729,NYSE,129.5
+CCC,CCC Intelligent Solutions Holdings Inc.,Information Technology,0001818201,NASDAQ,129.5
+KTOS,"Kratos Defense & Security Solutions, Inc.",Industrials,0001069258,NASDAQ,129.5
+AXSM,"Axsome Therapeutics, Inc.",Health Care,0001579428,NASDAQ,128.8
+MANH,"Manhattan Associates, Inc.",Information Technology,0001056696,NASDAQ,128.7
+TXG,"10x Genomics, Inc.",Information Technology,0001770787,NASDAQ,128.3
+TFX,Teleflex Incorporated,Health Care,0000096943,NYSE,127.7
+LTH,"Life Time Group Holdings, Inc.",Consumer Discretionary,0001869198,NYSE,127.5
+SMR,NuScale Power Corporation,Industrials,0001822966,NYSE,126.9
+RNR,RenaissanceRe Holdings Ltd.,Financials,0000913144,NYSE,126.8
+RGA,"Reinsurance Group of America, Incorporated",Financials,0000898174,NYSE,126.2
+BAH,Booz Allen Hamilton Holding Corporation,Industrials,0001443646,NYSE,125.7
+RS,"Reliance, Inc.",Industrials,0000861884,NYSE,125.6
+COMP,"Compass, Inc.",Real Estate,0001563190,NYSE,125.0
+OSCR,"Oscar Health, Inc.",Financials,0001568651,NYSE,124.9
+MUSA,MURPHY USA INC.,Consumer Discretionary,0001573516,NYSE,124.4
+KVYO,"Klaviyo, Inc.",Information Technology,0001835830,NYSE,124.3
+BRX,BRIXMOR PROPERTY GROUP INC.,Real Estate,0001581068,NYSE,124.3
+RGEN,Repligen Corporation,Health Care,0000730272,NASDAQ,124.1
+FCNCA,"First Citizens BancShares, Inc.",Financials,0000798941,NASDAQ,124.0
+SNX,TD SYNNEX Corporation,Industrials,0001177394,NYSE,123.8
+BWA,BorgWarner Inc.,Consumer Discretionary,0000908255,NYSE,123.1
+SIMO,Silicon Motion Technology Corporation,Information Technology,0001329394,NASDAQ,123.0
+APG,APi Group Corporation,Industrials,0001796209,NYSE,123.0
+SOLS,Solstice Advanced Materials Inc.,Materials,0002064953,NASDAQ,122.1
+BROS,Dutch Bros Inc.,Consumer Discretionary,0001866581,NYSE,121.1
+AVAV,"AeroVironment, Inc.",Industrials,0001368622,NASDAQ,121.0
+ASST,"Strive, Inc.",Financials,0001920406,NASDAQ,120.9
+NYT,New York Times Co.,Communication Services,0000071691,NYSE,120.8
+PNFP,"Pinnacle Financial Partners, Inc.",Financials,0002082866,NYSE,120.7
+VSAT,"ViaSat, Inc.",Communication Services,0000797721,NASDAQ,120.0
+ONC,BeOne Medicines Ltd.,Health Care,0001651308,NASDAQ,119.9
+GLXY,Galaxy Digital Inc.,Financials,0001859392,NASDAQ,119.5
+SIRI,SiriusXM Holdings Inc.,Communication Services,0000908937,NASDAQ,118.6
 EVR,Evercore Inc.,Financials,0001360901,NYSE,118.5
-IONS,"Ionis Pharmaceuticals, Inc.",Health Care,0000874015,NASDAQ,118.2
-BRX,BRIXMOR PROPERTY GROUP INC.,Real Estate,0001581068,NYSE,118.2
-CTRE,"CareTrust REIT, Inc",Real Estate,0001590717,NYSE,117.5
-GMED,GLOBUS MEDICAL INC,Health Care,0001237831,NYSE,116.7
-PNFP,"Pinnacle Financial Partners, Inc.",Financials,0002082866,NYSE,115.8
-ADC,Agree Realty Corporation,Real Estate,0000917251,NYSE,115.6
-RBC,RBC Bearings Incorporated,Industrials,0001324948,NYSE,115.5
-POWL,"Powell Industries, Inc.",Industrials,0000080420,NASDAQ,115.5
-FIGR,"Figure Technology Solutions, Inc.",Financials,0002064124,NASDAQ,115.0
-FHN,First Horizon Corporation,Financials,0000036966,NYSE,114.9
-BLDR,"Builders FirstSource, Inc.",Consumer Discretionary,0001316835,NYSE,114.1
-H,Hyatt Hotels Corporation,Consumer Discretionary,0001468174,NYSE,113.2
-JBS,JBS N.V.,Consumer Staples,0001791942,NYSE,113.2
-AMG,Affiliated Managers Group,Financials,0001004434,NYSE,112.9
-FLS,Flowserve Corporation,Industrials,0000030625,NYSE,112.8
-DAR,DARLING INGREDIENTS INC.,Consumer Staples,0000916540,NYSE,112.6
-ESI,Element Solutions Inc.,Materials,0001590714,NYSE,112.5
-PURR,Hyperliquid Strategies Inc,Financials,0002078856,NASDAQ,112.2
+UNM,Unum Group,Financials,0000005513,NYSE,118.2
+JBS,JBS N.V.,Consumer Staples,0001791942,NYSE,118.2
+BBWI,"Bath & Body Works, Inc.",Consumer Discretionary,0000701985,NYSE,118.0
+AEHR,Aehr Test Systems,Information Technology,0001040470,NASDAQ,117.9
+CG,The Carlyle Group Inc.,Financials,0001527166,NASDAQ,117.7
+MKL,Markel Group Inc.,Financials,0001096343,NYSE,117.3
+FBIN,"Fortune Brands Innovations, Inc.",Materials,0001519751,NYSE,117.3
+FND,"Floor & Decor Holdings, Inc.",Consumer Discretionary,0001507079,NYSE,117.1
+QGEN,QIAGEN N.V.,Health Care,0001015820,NYSE,116.7
+SAIL,"SailPoint, Inc.",Information Technology,0002030781,NASDAQ,116.5
+AR,ANTERO RESOURCES CORPORATION,Energy,0001433270,NYSE,116.1
+BRKR,Bruker Corporation,Information Technology,0001109354,NASDAQ,116.0
+FHN,First Horizon Corporation,Financials,0000036966,NYSE,115.0
+RYTM,"Rhythm Pharmaceuticals, Inc.",Health Care,0001649904,NASDAQ,114.3
+CW,Curtiss-Wright Corp.,Industrials,0000026324,NYSE,112.4
+ENPH,"Enphase Energy, Inc.",Information Technology,0001463101,NASDAQ,112.0
+POWL,"Powell Industries, Inc.",Industrials,0000080420,NASDAQ,111.9
+MXL,"MaxLinear, Inc.",Information Technology,0001288469,NASDAQ,111.7
+MHK,"Mohawk Industries, Inc.",Consumer Discretionary,0000851968,NYSE,111.7
+CLSK,"CleanSpark, Inc.",Financials,0000827876,NASDAQ,111.3
+POOL,Pool Corporation,Industrials,0000945841,NASDAQ,111.2
+SMMT,Summit Therapeutics Inc.,Health Care,0001599298,NASDAQ,111.2
+PRMB,Primo Brands Corporation,Consumer Staples,0002042694,NYSE,110.8
+CACI,CACI INTERNATIONAL CLA,Information Technology,0000016058,NYSE,110.7
+FORM,"FormFactor, Inc. FormFactor, Inc.",Information Technology,0001039399,NASDAQ,110.6
+EQH,"Equitable Holdings, Inc.",Financials,0001333986,NYSE,110.6
+H,Hyatt Hotels Corporation,Consumer Discretionary,0001468174,NYSE,110.0
+GTLB,GitLab Inc.,Information Technology,0001653482,NASDAQ,109.9
+MBGL,Mobility Global Inc.,Industrials,0002090312,NYSE,109.6
+OC,Owens Corning,Materials,0001370946,NYSE,109.5
+VVV,Valvoline Inc.,Energy,0001674910,NYSE,109.4
+FLS,Flowserve Corporation,Industrials,0000030625,NYSE,109.1
+AMKR,"Amkor Technology, Inc.",Information Technology,0001047127,NASDAQ,108.9
+ARWR,"Arrowhead Pharmaceuticals, Inc.",Health Care,0000879407,NASDAQ,108.8
+SARO,"StandardAero, Inc.",Industrials,0002025410,NYSE,108.7
+BOX,"BOX, INC.",Information Technology,0001372612,NYSE,108.5
+VKTX,"Viking Therapeutics, Inc.",Health Care,0001607678,NASDAQ,108.4
+KMX,CarMax Inc.,Consumer Discretionary,0001170010,NYSE,107.6
+CTRE,"CareTrust REIT, Inc",Real Estate,0001590717,NYSE,107.5
+EPD,Enterprise Products Partners L.P.,Utilities,0001061219,NYSE,107.2
+LQDA,Liquidia Corporation,Health Care,0001819576,NASDAQ,107.1
+FNF,"Fidelity National Financial, Inc.",Financials,0001331875,NYSE,107.1
+ADC,Agree Realty Corporation,Real Estate,0000917251,NYSE,106.8
+QNT,Quantinuum Inc.,Information Technology,0002110105,NASDAQ,106.4
+AVTR,"Avantor, Inc.",Information Technology,0001722482,NYSE,106.3
