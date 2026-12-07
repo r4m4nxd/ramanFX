@@ -115,8 +115,8 @@ def cot_line(sym: str, d: int, cot: Dict) -> Optional[str]:
         name = LABEL.get(key, key)
         move = 'adding' if g.get('chg', 0) * (1 if net >= 0 else -1) > 0 else 'cutting'
         txt = f"net {'long' if net >= 0 else 'short'} {name}" + (f" ({i} of 100, {move})" if i is not None else f" ({move})")
-        if i is not None and (i >= CROWDED_HI or i <= CROWDED_LO):
-            txt += ', crowded'
+        if i is not None and (i >= CROWDED_HI or i <= CROWDED_LO):      # the end of its own 3-year range (not 'long' / 'short')
+            txt += ', near its 3-year ' + ('high' if i >= CROWDED_HI else 'low')
         parts.append(txt)
         votes.append((1 if net >= 0 else -1) * sign)
     if not parts:

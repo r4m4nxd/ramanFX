@@ -20,7 +20,7 @@ describe('bias: COT', () => {
     expect(cotLean('USDJPY', cot)).toBe(1);       // funds short the yen = USDJPY up
     expect(cotLean('EURJPY', cot)).toBe(1);
     expect(cotLean('GBPUSD', cot)).toBe(0);
-    expect(crowded(cot.markets.JPY.spec)).toBe('crowded short');
+    expect(crowded(cot.markets.JPY.spec)).toBe('near 3-year low');
     expect(crowded(cot.markets.EUR.spec)).toBeNull();
     expect(parseCot(null)).toBeNull();
   });

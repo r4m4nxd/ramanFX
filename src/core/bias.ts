@@ -68,8 +68,8 @@ export function cotLegs(sym: string): { key: string; sign: 1 | -1 }[] {
 }
 
 export const cotIndex = (g: CotGroup) => g.i156 ?? g.i26;
-/** 'crowded long' / 'crowded short' at the ends of the 3-year range, else null. */
-export const crowded = (g: CotGroup) => { const i = cotIndex(g); return i == null ? null : i >= 90 ? 'crowded long' : i <= 10 ? 'crowded short' : null; };
+/** At an end of its own 3-year range (the index, not the sign of the position): 'near 3-year high' / 'near 3-year low', else null. */
+export const crowded = (g: CotGroup) => { const i = cotIndex(g); return i == null ? null : i >= 90 ? 'near 3-year high' : i <= 10 ? 'near 3-year low' : null; };
 /** What the big funds' positions say for the SYMBOL: +1 up, -1 down, 0 mixed / unknown. */
 export function cotLean(sym: string, cot: CotFile | null): number {
   const votes = cotLegs(sym).map(l => { const m = cot?.markets[l.key]; return m ? (m.spec.net >= 0 ? 1 : -1) * l.sign : 0; }).filter(v => v !== 0);

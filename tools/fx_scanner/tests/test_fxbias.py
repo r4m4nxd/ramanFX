@@ -32,10 +32,10 @@ class Bias(unittest.TestCase):
         self.assertIn('against this sell', B.cot_line('EURUSD', -1, COT))
         # funds long the euro and short the yen: both say EURJPY up; USDJPY up too (short yen)
         self.assertTrue(B.cot_line('EURJPY', 1, COT).endswith('with this buy'))
-        self.assertIn('net short JPY (8 of 100, adding), crowded', B.cot_line('USDJPY', 1, COT))
+        self.assertIn('net short JPY (8 of 100, adding), near its 3-year low', B.cot_line('USDJPY', 1, COT))
         self.assertTrue(B.cot_line('USDJPY', 1, COT).endswith('with this buy'))
         self.assertTrue(B.cot_line('XAUAUD', 1, COT).endswith('mixed'))   # long gold, but long the Australian dollar too
-        self.assertIn('net long gold (95 of 100, cutting), crowded', B.cot_line('XAUUSD', 1, COT))
+        self.assertIn('net long gold (95 of 100, cutting), near its 3-year high', B.cot_line('XAUUSD', 1, COT))
         self.assertIsNone(B.cot_line('USDSEK', 1, COT))
         self.assertIsNone(B.cot_line('EURUSD', 1, {}))
 
