@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { BiasCard, useBiasFiles } from '@/ui/BiasCard';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Badge, Card, CardHead, cx, Empty, Page, Segmented } from '@/ui/kit';
 import { Icon } from '@/ui/Icon';
@@ -101,7 +102,7 @@ function EventRow({ label, e, note }: { label: string; e: MhEvent | null; note: 
   );
 }
 
-function Detail({ s, ahead }: { s: MhSymbol; ahead: number }) {
+function Detail({ s, ahead, bias }: { s: MhSymbol; ahead: number; bias: ReturnType<typeof useBiasFiles> }) {
   const stock = s.kind === 'stock' || s.kind === 'etf';
   const w = s.weekday;
   return (
@@ -138,6 +139,8 @@ function Detail({ s, ahead }: { s: MhSymbol; ahead: number }) {
         <div className="mt-4"><Profile s={s} ahead={ahead} /></div>
       </Card>
 
+      <BiasCard sym={s.sym} cot={bias.cot} season={bias.season} />
+
       <div className="grid md:grid-cols-2 gap-4">
         <Card>
           <CardHead title="Weekdays" sub={w ? `${w.best} busiest, ${w.quiet} quietest: ${fmtX(w.ratio)} (95% CI ${w.ciLo ?? '–'}–${w.ciHi ?? '–'})` : 'Not enough days'} />
@@ -170,6 +173,7 @@ export default function MarketHours() {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [n, setN] = useState(0);
   const [params, setParams] = useSearchParams();
+  const bias = useBiasFiles();
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<MhFilter>('all');
   useEffect(() => {
@@ -294,7 +298,7 @@ export default function MarketHours() {
             )}
           </div>
         </Card>
-        {shown && <Detail key={shown.sym} s={shown} ahead={ahead} />}
+        {shown && <Detail key={shown.sym} s={shown} ahead={ahead} bias={bias} />}
         <p className="text-[11.5px] text-ink3 px-1 leading-relaxed">Activity = volume and range of a half-hour together (geometric mean), relative to a typical half-hour of the same month; Range = price movement alone (a stock's 13:30 close is mostly volume). Forex volume is OANDA tick volume; stock volume is consolidated (SIP). “Weak” = within noise: the two halves of the history disagree. Descriptive only, not financial advice.</p>
       </>}
     </Page>

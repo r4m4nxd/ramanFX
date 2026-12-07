@@ -1270,6 +1270,9 @@ def main(argv=None) -> int:
         FA.run(res, prefs, N.send, notify=notify, write=not a.no_write)
         import fxtrend as FT                             # FX 2: daily / weekly direction change (Raja L3)
         FT.run(res, prefs, N.send, notify=notify, write=not a.no_write)
+        if not a.no_write:
+            import fxbias as FB                          # seasonality of every scanned symbol (public/fx/season.json)
+            FB.write_season(res.get('analyses') or {})
         import fxfresh as FR                             # new areas after a big move (FTMO list), H1 .. MN
         FR.run(res, prefs, N.send, notify=notify, write=not a.no_write)
     if a.only:

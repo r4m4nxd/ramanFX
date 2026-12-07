@@ -1,0 +1,51 @@
+name: COT positioning
+
+# Weekly futures positioning for the markets the bots watch (tools/cot/cot.py): the CFTC's public Commitments of Traders
+# report (Legacy, futures only), published Fridays 15:30 New York for the Tuesday before. Writes public/fx/cot.json
+# (commercials / large speculators / small traders: net position, weekly change, 26- and 156-week COT index) to the `data`
+# branch only (never main); the FX scan keeps it (--keep). Read by the new-area alerts (tools/fx_scanner/fxbias.py) and
+# the app. No key needed. Friday evening, with Saturday and Monday backups (a holiday week publishes late).
+on:
+  schedule:
+    - cron: '47 21 * * 5'
+    - cron: '17 14 * * 6'
+    - cron: '17 12 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cot
+  cancel-in-progress: false
+
+jobs:
+  cot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Data from the data branch
+        run: bash scripts/data-branch.sh pull
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Tests
+        run: python -m unittest discover -s tools/cot/tests
+
+      - name: Read the report
+        run: python tools/cot/cot.py
+
+      - name: Commit results
+        if: ${{ !cancelled() && hashFiles('public/fx/cot.json') != '' }}
+        run: |
+          git config user.name "ramanfx-scanner[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          bash scripts/data-branch.sh push "cot: $(date -u +%Y-%m-%d)" public/fx/cot.json

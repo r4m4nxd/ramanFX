@@ -957,6 +957,13 @@ def ticker_detail(sym: str, u: Dict, an: Analysis, bars: List[Bar], meta: Dict, 
               'tls': {r.tf: Z.tl_export(r, 2) for r, _ in stack(an) if r.ok}}
     g = gauge(an)
     detail['gauge'] = {'state': g['state'], 'demand': g['demand'], 'supply': g['supply']}
+    try:                                                  # seasonality: each calendar month over the last 10 / 20 years (season.py)
+        import season as SE
+        mn = DATA.closed_htf(bars, 'MN')
+        if len(mn) >= 61:
+            detail['season'] = SE.table([(b.d, b.c) for b in mn])
+    except Exception:                                     # noqa: BLE001  (context only: never fails a ticker)
+        pass
     detail['fv'] = {'lo': round(an.fv.lo, 2), 'hi': round(an.fv.hi, 2), 'method': an.fv.method} if an.fv else None
     if detail['check'] is not None and near_d is not None and buy is None:
         z, x = near_d

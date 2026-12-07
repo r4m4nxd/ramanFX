@@ -129,7 +129,7 @@ def _f(v, nd: int) -> str:
     return f'{v:,.{nd}f}'
 
 
-def card(x: Dict, names: Optional[Dict[str, str]] = None) -> str:
+def card(x: Dict, names: Optional[Dict[str, str]] = None, ctx: Optional[Dict] = None, now: Optional[dt.datetime] = None) -> str:
     """<b>Euro vs US dollar</b> (EURUSD) · new 15-minute buy area
     <blockquote>▲ Area <code>1.09520–1.09610</code> · price now <code>1.09890</code>
     ● A candle closed above the 15-minute downtrend line
@@ -149,6 +149,9 @@ def card(x: Dict, names: Optional[Dict[str, str]] = None) -> str:
                  f"{'downtrend' if d > 0 else 'uptrend'} line")
     lines.append(f"● It removed {n} {SN.area(opp, n)} on the way {'up' if d > 0 else 'down'}")
     lines.append(f"● Original area: no older {SN.area(side)} behind it")
+    import fxbias as FB                                   # the bigger picture: futures positioning + the month's usual direction
+    for t in FB.lines(x['sym'], d, ctx, now):
+        lines.append('◦ ' + SN.esc(t))
     lines.append('● Next: wait for the price to come back to it, then do your checks')
     return (f"{SN.title(x['sym'], alt=alt if alt != x['sym'] else '')} · new {SN.esc(SN.tf_word(tf))} {SN.area(side)}\n"
             + SN.block(lines))
@@ -169,7 +172,9 @@ def message(items: Sequence[Dict], names: Optional[Dict[str, str]] = None, now: 
     detail = [f"{SN.esc(i['sym'])} · {SN.esc(SN.tf_word(i['tf']))} {SN.area('demand' if i['dir'] > 0 else 'supply')} "
               f"{_f(i['lo'], i.get('digits', 5))}–{_f(i['hi'], i.get('digits', 5))}" for i in rest]
     when = SN.local_time(now.strftime('%Y-%m-%dT%H:%M:%S'), SN.CLOCK)
-    return SN.compose(head, [card(i, names) for i in shown], detail, AA.buttons([i['sym'] for i in shown]),
+    import fxbias as FB
+    ctx = FB.load()
+    return SN.compose(head, [card(i, names, ctx, now) for i in shown], detail, AA.buttons([i['sym'] for i in shown]),
                       cap=30, foot=SN.footer('Pepperstone', when))
 
 
