@@ -254,11 +254,14 @@ export const useStore = create<State>((set, getState) => {
       });
       if (!u) { set({ auth: 'out' }); return; }
       set({ user: { id: u.id, email: u.email ?? '' }, auth: 'in', sync: { status: 'idle' } });
+      // a stored session of an account that is not a RamanFX member (the project holds another app's accounts): signed out
+      if ((await cloud.isMember(u.id)) === false) { await getState().logout(); return; }
       await getState().syncNow();
     },
     login: async (email, password) => {
       const { data, error } = await cloud.signIn(email, password);
       if (error || !data.user) return error?.message ?? 'Sign-in failed';
+      if ((await cloud.isMember(data.user.id)) === false) { await getState().logout(); return cloud.NO_ACCESS; }
       set({ user: { id: data.user.id, email: data.user.email ?? email }, auth: 'in', sync: { status: 'idle' } });
       await getState().syncNow();
       return null;

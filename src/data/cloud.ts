@@ -24,6 +24,18 @@ export async function currentUser(): Promise<User | null> {
 }
 export const signIn = (email: string, password: string) => supa().auth.signInWithPassword({ email, password });
 export const signOut = () => supa().auth.signOut();
+/** Is this account a RamanFX member (table rfx_members: the project also holds another app's accounts)? true / false,
+ *  or null when it could not be checked (offline, timeout): never lock a member out for that; the journal tables
+ *  refuse non-members on the server either way. */
+export async function isMember(userId: string): Promise<boolean | null> {
+  try {
+    const q = supa().from('rfx_members').select('user_id').eq('user_id', userId).limit(1);
+    const r = await Promise.race([q, new Promise<null>(res => setTimeout(() => res(null), 6000))]);
+    if (!r || r.error) return null;
+    return (r.data?.length ?? 0) > 0;
+  } catch { return null; }
+}
+export const NO_ACCESS = 'This account has no access to RamanFX.';
 
 const COLS: [keyof Journal, string][] = [
   ['trades', 'trades'], ['accounts', 'accounts'], ['exitData', 'exit_data'], ['openPositions', 'open_positions'], ['workingOrders', 'working_orders'],

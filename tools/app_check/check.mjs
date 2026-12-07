@@ -100,6 +100,7 @@ async function stubSupabase(ctx) {
     if (p.startsWith('/auth/v1/user')) return json(200, STUB_SESSION.user);
     if (p.startsWith('/auth/v1/token')) return json(200, STUB_SESSION);
     if (p.startsWith('/auth/v1/logout')) return route.fulfill({ status: 204 });
+    if (p.startsWith('/rest/v1/rfx_members')) return json(200, [{ user_id: STUB_USER.id }]);   // the stand-in account is a member (src/data/cloud.ts isMember)
     if (p.startsWith('/rest/v1/')) return r.method() === 'GET' || r.method() === 'HEAD' ? json(200, []) : json(201, []);
     return json(200, []);
   });
