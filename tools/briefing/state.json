@@ -2,9 +2,9 @@
  "lessons": {
   "cycle": 1,
   "last": {
-   "date": "2026-12-04",
-   "key": "zoom:5",
-   "title": "The four parts of a zone, full-close trendline removal, ending overextended trendlines and why huge trendlines miss the chain"
+   "date": "2026-12-07",
+   "key": "raja:6",
+   "title": "Momentum and Location (Nested Zones)"
   },
   "used": [
    "raja:1",
@@ -31,7 +31,8 @@
    "course:5",
    "seiden:17",
    "baker:5",
-   "zoom:5"
+   "zoom:5",
+   "raja:6"
   ]
  },
  "sent": {
@@ -59,6 +60,7 @@
   "2026-12-01": "2026-12-01T12:01:09Z",
   "2026-12-02": "2026-12-02T12:00:48Z",
   "2026-12-03": "2026-12-03T12:00:56Z",
-  "2026-12-04": "2026-12-04T12:00:46Z"
+  "2026-12-04": "2026-12-04T12:00:46Z",
+  "2026-12-07": "2026-12-07T12:00:37Z"
  }
 }
