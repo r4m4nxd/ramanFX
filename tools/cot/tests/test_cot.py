@@ -52,6 +52,19 @@ class Cot(unittest.TestCase):
         self.assertEqual(m['comm']['i156'], None)                       # flat: no range
         self.assertIn('GOLD', res['missing'])
 
+    def test_a_contract_that_stopped_reporting_is_left_out(self):
+        def get(url):
+            d0 = dt.date(2026, 12, 1)
+            if 'EURO' in url:
+                return [row('EURO FX - CHICAGO MERCANTILE EXCHANGE', (d0 - dt.timedelta(weeks=k)).isoformat(), 100 + k, 100, 50, 60, 5, 5) for k in range(60)]
+            if 'NIKKEI' in url:
+                return [row('NIKKEI STOCK AVERAGE - CHICAGO MERCANTILE EXCHANGE', (d0 - dt.timedelta(weeks=k)).isoformat(), 100 + k, 100, 50, 60, 5, 5, code='240741') for k in range(40, 90)]
+            return []
+        res = C.run(dt.datetime(2026, 12, 7, tzinfo=dt.timezone.utc), get)
+        self.assertIn('EUR', res['markets'])
+        self.assertNotIn('JPN225', res['markets'])
+        self.assertIn('JPN225', res['missing'])
+
 
 if __name__ == '__main__':
     unittest.main()

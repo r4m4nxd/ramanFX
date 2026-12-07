@@ -32,7 +32,7 @@ OUT = os.path.join(ROOT, 'public', 'fx', 'cot.json')
 API = 'https://publicreporting.cftc.gov/resource/6dca-aqww.json'
 WEEKS = 156
 
-# our key -> (text the CFTC market name must contain, regex the name must match, regex it must NOT match)
+# our key -> (text the CFTC market name must contain ('a|b' = either, one request each), regex the name must match, regex it must NOT match)
 MARKETS: Dict[str, tuple] = {
     'EUR': ('EURO FX', r'^EURO FX\b', r'XRATE|/'),
     'GBP': ('BRITISH POUND', r'^BRITISH POUND', r'XRATE|/'),
@@ -40,16 +40,16 @@ MARKETS: Dict[str, tuple] = {
     'AUD': ('AUSTRALIAN DOLLAR', r'^AUSTRALIAN DOLLAR', r'XRATE|/'),
     'CAD': ('CANADIAN DOLLAR', r'^CANADIAN DOLLAR', r'XRATE|/'),
     'CHF': ('SWISS FRANC', r'^SWISS FRANC', r'XRATE|/'),
-    'NZD': ('ZEALAND', r'^(NEW ZEALAND DOLLAR|NZ DOLLAR)', r'XRATE|/'),
+    'NZD': ('NZ DOLLAR|ZEALAND', r'^(NEW ZEALAND DOLLAR|NZ DOLLAR)', r'XRATE|/'),
     'MXN': ('MEXICAN PESO', r'^MEXICAN PESO', r'XRATE|/'),
-    'ZAR': ('SOUTH AFRICAN RAND', r'^SOUTH AFRICAN RAND|^SO AFRICAN RAND', r'XRATE|/'),
-    'USD': ('DOLLAR INDEX', r'(USD|U\.S\. DOLLAR|US DOLLAR) INDEX', r'MINI'),
+    'ZAR': ('AFRICAN RAND', r'^(SOUTH|SO) AFRICAN RAND', r'XRATE|/'),
+    'USD': ('USD INDEX|DOLLAR INDEX', r'(USD|U\.S\. DOLLAR|US DOLLAR) INDEX', r'MINI'),
     'GOLD': ('GOLD', r'^GOLD\b', r'MICRO|MINI|E-MINI|KILO|SHANGHAI|100 OZ'),
     'SILVER': ('SILVER', r'^SILVER\b', r'MICRO|MINI|1000'),
     'COPPER': ('COPPER', r'^COPPER', r'MICRO|MINI'),
     'PLATINUM': ('PLATINUM', r'^PLATINUM', r'MICRO|MINI'),
     'PALLADIUM': ('PALLADIUM', r'^PALLADIUM', r'MICRO|MINI'),
-    'CRUDE': ('CRUDE OIL', r'^(CRUDE OIL, LIGHT SWEET|WTI-PHYSICAL|WTI CRUDE)', r'MINI|MICRO|FINANCIAL|ICE|CALENDAR|SPREAD'),
+    'CRUDE': ('WTI-PHYSICAL|CRUDE OIL, LIGHT SWEET', r'^(WTI-PHYSICAL|CRUDE OIL, LIGHT SWEET)', r'MINI|MICRO|FINANCIAL|ICE|CALENDAR|SPREAD'),
     'BRENT': ('BRENT', r'^BRENT', r'MINI|MICRO|SPREAD|CALENDAR|/'),
     'NATGAS': ('NAT', r'^(NATURAL GAS|NAT GAS NYME|NAT GAS)', r'MINI|MICRO|ICE|PENULT|BASIS|INDEX|FIN|SWING|LD1'),
     'HEATOIL': ('ULSD', r'NY HARBOR ULSD|^#2 HEATING OIL', r'MINI|MICRO|CRACK|SPREAD|/|FIN'),
@@ -57,7 +57,7 @@ MARKETS: Dict[str, tuple] = {
     'NAS100': ('NASDAQ', r'^(NASDAQ-100 Consolidated|NASDAQ MINI|NASDAQ-100 STOCK INDEX \(MINI\)|E-MINI NASDAQ)', r'MICRO'),
     'US30': ('DJIA', r'^(DJIA x \$5|DJIA Consolidated|DOW JONES INDUSTRIAL AVG)', r'MICRO'),
     'US2000': ('RUSSELL', r'^(RUSSELL E-MINI|E-MINI RUSSELL 2000|RUSSELL 2000 MINI)', r'MICRO|GROWTH|VALUE'),
-    'JPN225': ('NIKKEI', r'^NIKKEI STOCK AVERAGE', r'YEN'),
+    'JPN225': ('NIKKEI', r'^NIKKEI', r'MICRO'),
     'BTC': ('BITCOIN', r'^BITCOIN\b', r'MICRO|NANO|ETF|CASH'),
     'ETH': ('ETHER', r'^(ETHER CASH SETTLED|ETHER\b|ETH\b)', r'MICRO|NANO'),
     'CORN': ('CORN', r'^CORN\b', r'MINI'),
@@ -152,7 +152,7 @@ def run(now: Optional[dt.datetime] = None, get=None) -> Dict:
     markets, missing = {}, []
     for key, (text, _, _) in MARKETS.items():
         try:
-            raw = fetch(text, since, get)
+            raw = [r for t in text.split('|') for r in fetch(t, since, get)]
             rows = pick(key, parse_rows(raw))
         except Exception as e:                                   # noqa: BLE001  (one market failing must not lose the rest)
             print(f'{key}: fetch failed: {type(e).__name__} {str(e)[:120]}', file=sys.stderr)
@@ -166,6 +166,11 @@ def run(now: Optional[dt.datetime] = None, get=None) -> Dict:
         else:
             markets[key] = m
             print(f"{key:<9} {m['date']} {m['name'][:60]:<60} weeks {m['weeks']:>3} spec {m['spec']['net']:>9} i156 {m['spec']['i156']}")
+    newest = max((m['date'] for m in markets.values()), default='')
+    for key in [k for k, m in markets.items() if newest and (dt.date.fromisoformat(newest) - dt.date.fromisoformat(m['date'])).days > 21]:
+        print(f"{key}: stale ({markets[key]['date']}, the report is {newest}): left out", file=sys.stderr)
+        missing.append(key)
+        del markets[key]
     return {'generated': now.strftime('%Y-%m-%dT%H:%M:%SZ'), 'source': 'CFTC Commitments of Traders, Legacy futures only',
             'markets': markets, 'missing': missing}
 
