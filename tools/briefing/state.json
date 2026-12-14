@@ -2,9 +2,9 @@
  "lessons": {
   "cycle": 1,
   "last": {
-   "date": "2026-12-11",
-   "key": "zoom:6",
-   "title": "Chain analysis homework: trendline drawing, updated trendlines and the zone that removes a trendline"
+   "date": "2026-12-14",
+   "key": "raja:7",
+   "title": "Risk Management and Three Trader Rules"
   },
   "used": [
    "raja:1",
@@ -36,7 +36,8 @@
    "course:6",
    "seiden:20",
    "baker:6",
-   "zoom:6"
+   "zoom:6",
+   "raja:7"
   ]
  },
  "sent": {
@@ -69,6 +70,7 @@
   "2026-12-08": "2026-12-08T12:00:32Z",
   "2026-12-09": "2026-12-09T12:00:35Z",
   "2026-12-10": "2026-12-10T12:00:40Z",
-  "2026-12-11": "2026-12-11T12:00:40Z"
+  "2026-12-11": "2026-12-11T12:00:40Z",
+  "2026-12-14": "2026-12-14T12:00:52Z"
  }
 }
