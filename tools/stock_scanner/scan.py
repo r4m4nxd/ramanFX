@@ -1642,6 +1642,9 @@ def main(argv=None) -> int:
             log(f"prefs applied: {len(muted)} muted now, quiet hours {'ON (non-urgent messages silent)' if quiet else 'off'}")
         loud = any(s['kind'] == 'BUY' and s.get('symbol') not in muted for s in res.get('signals') or [])
         msgs = [notify.silenced(m, quiet and not loud) for m in notify.build_messages(res, top=a.top, muted=muted)]
+        if not notify.has_ideas(res, muted):               # owner 2026-12-17: no 'No new trade ideas' message
+            log('nothing to report today: the daily message is not sent')
+            msgs = []
         fired_path = os.path.join(DATA.CACHE, 'prefs_fired.json')
         try:
             with open(fired_path) as fh:

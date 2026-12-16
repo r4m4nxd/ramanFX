@@ -340,6 +340,17 @@ def _overview(pub: Dict, head0: str, new: Sequence[Dict], show_close: bool = Tru
                       SN.keyboard(charts_of(shown), 'Open app', C.APP_URL), foot=foot(when))
 
 
+def has_new(ev: Optional[Dict]) -> bool:
+    """A new signal or watch in this run: the only reason to send the hourly / 4-hour check (owner 2026-12-17: a check
+    that says 'No new trades' or 'nothing new' only distracts)."""
+    return bool((ev or {}).get('signals') or (ev or {}).get('watch'))
+
+
+def has_setups(pub: Dict) -> bool:
+    """An open trade idea in the published scan: without one the daily summary would read 'No trades today'."""
+    return bool(_open_setups(pub))
+
+
 def digest_message(pub: Dict, ev: Dict, top: int = SN.MAX_CARDS, hourly: bool = False) -> Msg:
     """The check after every new H4 candle (hourly=True: every new H1 candle): one message, <= 4 visible lines when
     nothing new happened."""

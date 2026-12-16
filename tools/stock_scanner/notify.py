@@ -551,6 +551,14 @@ def also_line(items: Sequence[Dict], key: str, n: int = 5) -> str:
     return 'Also: ' + ', '.join(out) + (f' +{len(items) - n}' if len(items) > n else '')
 
 
+def has_ideas(res: Dict, muted: Optional[set] = None) -> bool:
+    """Is there anything to say in the daily stock message: a buy / watch idea (not muted), a holding to check, or a data
+    warning? Without one the message would read 'No new trade ideas' (owner 2026-12-17: not sent, it only distracts)."""
+    muted = muted or set()
+    return (any(s.get('kind') in ('BUY', 'WATCH') and s.get('symbol') not in muted for s in res.get('signals') or [])
+            or any(e.get('symbol') not in muted for e in res.get('exits') or []) or bool(res.get('data_warning')))
+
+
 def build_messages(res: Dict, top: int = MAX_CARDS, cap: int = QUOTE_LINES, muted: Optional[set] = None) -> List[Msg]:
     """The daily scan as ONE message (a list, for send()). muted = symbols muted in the bot: no card (they stay in
     the lists below)."""

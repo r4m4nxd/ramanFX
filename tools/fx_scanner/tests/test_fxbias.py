@@ -56,3 +56,24 @@ class Bias(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class QuietWhenNothingNew(unittest.TestCase):
+    """Owner 2026-12-17: no 'No new trades' / 'No trades today' / 'No new trade ideas' messages."""
+    def test_the_forex_check_needs_something_new(self):
+        import fxnotify as N
+        self.assertFalse(N.has_new({}))
+        self.assertFalse(N.has_new({'signals': [], 'watch': [], 'gone': [{'sym': 'EURUSD'}]}))
+        self.assertTrue(N.has_new({'signals': [{'sym': 'EURUSD'}]}))
+        self.assertTrue(N.has_new({'watch': [{'sym': 'XAUUSD'}]}))
+        self.assertFalse(N.has_setups({'signals': [], 'watch': [{'sym': 'EURUSD', 'wl': False}]}))
+        self.assertTrue(N.has_setups({'signals': [{'sym': 'EURUSD', 'kind': 'BUY'}]}))
+
+    def test_the_daily_stock_message_needs_an_idea(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), 'stock_scanner'))
+        import notify as SN
+        self.assertFalse(SN.has_ideas({'signals': [], 'exits': []}))
+        self.assertFalse(SN.has_ideas({'signals': [{'kind': 'BUY', 'symbol': 'AAPL'}]}, {'AAPL'}))      # muted
+        self.assertTrue(SN.has_ideas({'signals': [{'kind': 'WATCH', 'symbol': 'AAPL'}]}))
+        self.assertTrue(SN.has_ideas({'signals': [], 'exits': [{'symbol': 'MSFT'}]}))
+        self.assertTrue(SN.has_ideas({'signals': [], 'data_warning': 'prices are a day old'}))

@@ -1235,7 +1235,8 @@ def main(argv=None) -> int:
     new_state['fired_alerts'] = {k: v for k, v in fired_before.items() if v >= month}
     summary = a.summary or (not a.only and (bootstrap or (d1 and d1 != state.get('summary_d1'))))
     if summary:
-        msgs += hush(N.summary_messages(pub))
+        if N.has_setups(pub) or a.summary:                 # owner 2026-12-17: no 'No trades today' message
+            msgs += hush(N.summary_messages(pub))
         new_state['summary_d1'] = d1
     # hourly scans inside the same H4 bar: the instant alert only (above, [] when nothing is new); the digest once
     # per new H4 candle, the daily summary once per new D1 candle
@@ -1245,8 +1246,10 @@ def main(argv=None) -> int:
     guest_digest = bool(C.H4_DIGEST and not a.only and h4 and (a.force or h4 != state.get('digest_h4_guests', state.get('digest_h4'))))
     digest = bool(C.H4_DIGEST and not a.only and needs_digest(dkey, state, a.force))
     if digest:
-        if not summary:                                    # the daily summary already is this candle's overview
-            msgs += hush([N.digest_message(pub, ev if not bootstrap else {}, hourly=every_h1)])
+        # the daily summary already is this candle's overview; owner 2026-12-17: the check is sent only when this
+        # run found something new (never 'No new trades' / 'nothing new')
+        if not summary and not bootstrap and N.has_new(ev):
+            msgs += hush([N.digest_message(pub, ev, hourly=every_h1)])
         new_state['digest_h4'] = dkey
     if guest_digest:
         new_state['digest_h4_guests'] = h4
