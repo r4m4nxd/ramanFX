@@ -48,6 +48,18 @@ class CalendarTest(unittest.TestCase):
         self.assertEqual(N.warning('NVDA', evs, NOW, market='stock'), 'US inflation report in 20 min')
         self.assertEqual(N.warning('USDJPY', evs, NOW + dt.timedelta(hours=2)), '')
 
+    def test_medium_impact_events_only_when_asked_and_never_ahead_of_a_high_one(self):
+        t = lambda m: (NOW + dt.timedelta(minutes=m)).strftime('%Y-%m-%dT%H:%M:%SZ')   # noqa: E731
+        evs = [{'time_utc': t(10), 'country': 'CA', 'title': 'Retail Sales (MoM)', 'importance': 'medium', 'currency': 'CAD'},
+               {'time_utc': t(5), 'country': 'US', 'title': 'Building Permits', 'importance': 'medium', 'currency': 'USD'},
+               {'time_utc': t(40), 'country': 'US', 'title': 'CPI (YoY)', 'importance': 'high', 'currency': 'USD'},
+               {'time_utc': t(8), 'country': 'AU', 'title': 'Consumer Confidence', 'importance': 'low', 'currency': 'AUD'}]
+        self.assertEqual(N.warning('CADJPY', evs, NOW), '')                                  # the older call: high impact only
+        self.assertEqual(N.warning_level('CADJPY', evs, NOW), ('', ''))
+        self.assertEqual(N.warning_level('CADJPY', evs, NOW, medium=True), ('Canada retail sales report in 10 min', 'medium'))
+        self.assertEqual(N.warning_level('USDCAD', evs, NOW, medium=True), ('US inflation report in 40 min', 'high'))   # high wins, even later
+        self.assertEqual(N.warning_level('AUDNZD', evs, NOW, medium=True), ('', ''))         # low impact: never
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -168,23 +168,32 @@ def short_title(title: str, country: str) -> str:
     return plain_event(title, country)
 
 
-def warning(symbol: str, evs: Sequence[Dict], now: Optional[dt.datetime] = None, market: str = 'fx',
-            before_min: int = 60, after_min: int = 15) -> str:
-    """'US inflation report in 20 min' / 'Euro area interest-rate decision 5 min ago' for the soonest high-impact event that moves the
-    symbol, from 60 min ahead to 15 min after; '' when none."""
+def warning_level(symbol: str, evs: Sequence[Dict], now: Optional[dt.datetime] = None, market: str = 'fx',
+                  before_min: int = 60, after_min: int = 15, medium: bool = False):
+    """('US inflation report in 20 min', 'high') for the event that moves the symbol, from 60 min ahead to 15 min after:
+    the soonest HIGH-impact one; with medium=True (owner 2026-12-17: the 'orange folder' news moves the market too) the
+    soonest MEDIUM-impact one when there is no high-impact one. ('', '') when none."""
     now = (now or dt.datetime.now(UTC)).astimezone(UTC)
     want = set(countries_of(symbol, market))
-    best = None
+    best = {}
     for e in evs:
-        if e.get('importance') != 'high' or e.get('country') not in want:
+        imp = e.get('importance')
+        if imp not in ('high', 'medium') or (imp == 'medium' and not medium) or e.get('country') not in want:
             continue
         t = dt.datetime.strptime(e['time_utc'], '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=UTC)
         mins = (t - now).total_seconds() / 60
-        if -after_min <= mins <= before_min and (best is None or abs(mins) < abs(best[0])):
-            best = (mins, e)
-    if not best:
-        return ''
-    mins, e = best
+        if -after_min <= mins <= before_min and (imp not in best or abs(mins) < abs(best[imp][0])):
+            best[imp] = (mins, e)
+    imp = 'high' if 'high' in best else 'medium' if 'medium' in best else ''
+    if not imp:
+        return '', ''
+    mins, e = best[imp]
     m = int(round(mins))
     when = 'now' if m == 0 else f'in {m} min' if m > 0 else f'{-m} min ago'
-    return f"{short_title(e['title'], e['country'])} {when}"
+    return f"{short_title(e['title'], e['country'])} {when}", imp
+
+
+def warning(symbol: str, evs: Sequence[Dict], now: Optional[dt.datetime] = None, market: str = 'fx',
+            before_min: int = 60, after_min: int = 15) -> str:
+    """The high-impact warning text alone ('' when none): warning_level() without the medium-impact events."""
+    return warning_level(symbol, evs, now, market, before_min, after_min)[0]

@@ -413,23 +413,25 @@ def load_news(market: str = 'fx') -> List[Dict]:
         if tools not in sys.path:
             sys.path.append(tools)
         from news import calendar as NC
-        return NC.events(None, hours_ahead=70 / 60, hours_back=0.5, countries=NC.FX_COUNTRIES if market == 'fx' else ['US'])
+        # FX: medium-impact ('orange folder') events too (owner 2026-12-17); stocks: high-impact US events only
+        return NC.events(None, hours_ahead=70 / 60, hours_back=0.5, countries=NC.FX_COUNTRIES if market == 'fx' else ['US'],
+                         min_importance='medium' if market == 'fx' else 'high')
     except Exception:  # noqa: BLE001
         return []
 
 
 def news_warning(symbol: str, market: str = 'fx') -> str:
-    """'● Big news: US inflation report in 20 min' for the symbol (60 min ahead to 15 min after), '' when nothing (or no NEWS
-    loaded)."""
+    """'● Big news: US inflation report in 20 min' (high impact) or '● News: Canada retail sales report in 20 min' (medium
+    impact, FX only) for the symbol (60 min ahead to 15 min after), '' when nothing (or no NEWS loaded)."""
     if not NEWS:
         return ''
     try:
         from news import calendar as NC
-        w = NC.warning(symbol, NEWS, market=market)
+        w, imp = NC.warning_level(symbol, NEWS, market=market, medium=market == 'fx')
     except Exception:  # noqa: BLE001
         return ''
     w = re.sub(r'^\W+\s*', '', w or '').strip()       # any leading marker: plain text here
-    return f'● Big news: {w}' if w else ''
+    return f"● {'Big news' if imp == 'high' else 'News'}: {w}" if w else ''
 
 
 # ---- the 'why' line under every alert card (both scanners) -----------------------------------------------------------

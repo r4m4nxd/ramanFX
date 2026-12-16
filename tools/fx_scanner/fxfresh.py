@@ -149,6 +149,9 @@ def card(x: Dict, names: Optional[Dict[str, str]] = None, ctx: Optional[Dict] = 
                  f"{'downtrend' if d > 0 else 'uptrend'} line")
     lines.append(f"● It removed {n} {SN.area(opp, n)} on the way {'up' if d > 0 else 'down'}")
     lines.append(f"● Original area: no older {SN.area(side)} behind it")
+    nw = SN.news_warning(x['sym'])                        # a high- or medium-impact event within the hour
+    if nw:
+        lines.append(SN.esc(nw))
     import fxbias as FB                                   # the bigger picture: futures positioning + the month's usual direction
     for t in FB.lines(x['sym'], d, ctx, now):
         lines.append('◦ ' + SN.esc(t))
@@ -174,6 +177,8 @@ def message(items: Sequence[Dict], names: Optional[Dict[str, str]] = None, now: 
     when = SN.local_time(now.strftime('%Y-%m-%dT%H:%M:%S'), SN.CLOCK)
     import fxbias as FB
     ctx = FB.load()
+    if not SN.NEWS:                                       # the 15-minute job: this run has not loaded the calendar yet
+        SN.NEWS = SN.load_news('fx')
     return SN.compose(head, [card(i, names, ctx, now) for i in shown], detail, AA.buttons([i['sym'] for i in shown]),
                       cap=30, foot=SN.footer('Pepperstone', when))
 
