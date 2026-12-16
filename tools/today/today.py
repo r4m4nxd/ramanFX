@@ -48,6 +48,8 @@ RULE = {'location': 'not at a bigger-timeframe area', 'no 3rd CP': 'third try in
         'context': '3-month picture disagrees', 'gold TF': 'gold timeframe rule'}
 # the evening message goes out 19:45-22:30 Calgary, the morning one 6:00-8:30 (a late cron still counts)
 WINDOWS = {'evening': (19 * 60 + 45, 22 * 60 + 30), 'morning': (6 * 60, 8 * 60 + 30)}
+# sent by the schedule (owner 2026-12-17: no evening plan for the next day any more; `--kind evening` still builds it)
+AUTO = ('morning',)
 
 
 def _read(path: str) -> Dict:
@@ -205,11 +207,14 @@ def build(kind: str, syms: List[str], insts: Dict[str, Dict], weeks: Dict[str, L
     return SN.Msg(text, [[SN.button('Open the clock', f'{APP}/market-hours')]], keep=True)
 
 
-def due(now: dt.datetime, state: Dict) -> Optional[str]:
-    """'evening' (Sun-Thu) / 'morning' (Mon-Fri) when inside its Calgary window and not sent today; else None."""
+def due(now: dt.datetime, state: Dict, kinds=AUTO) -> Optional[str]:
+    """The message of `kinds` (default: the scheduled ones, AUTO) that is due: 'evening' (Sun-Thu) / 'morning' (Mon-Fri)
+    when inside its Calgary window and not sent today; else None."""
     cal = now.astimezone(CAL)
     m, day, wd = cal.hour * 60 + cal.minute, cal.date().isoformat(), cal.weekday()
     for kind, (a, b) in WINDOWS.items():
+        if kind not in kinds:
+            continue
         ok_day = wd in (6, 0, 1, 2, 3) if kind == 'evening' else wd <= 4
         if ok_day and a <= m <= b and state.get(kind) != day:
             return kind

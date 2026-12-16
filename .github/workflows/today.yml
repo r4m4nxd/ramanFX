@@ -1,12 +1,11 @@
 name: Daily plan messages
 
-# Focus mode's two Telegram messages (tools/today/today.py): the evening plan (about 8 PM Calgary, Sunday to Thursday)
-# and the morning check (about 6:15 AM, Monday to Friday) for the owner's few markets (/focus in the bot).
+# Focus mode's morning check (tools/today/today.py; about 6:15 AM Calgary, Monday to Friday) for the owner's few markets
+# (/focus in the bot). The evening plan for the next day is no longer sent (owner 2026-12-17).
 # The cron is UTC and covers Calgary at both UTC-6 and UTC-7; the script decides by the Calgary clock and sends each
 # message once a day (state in tools/today/state.json on the `data` branch). Nothing is sent while focus mode is off.
 on:
   schedule:
-    - cron: '0,20,40 2,3 * * 1-5'      # 8:00-9:40 PM Calgary, Sunday to Thursday evening
     - cron: '15,35,55 12,13 * * 1-5'   # 6:15-7:55 AM Calgary, Monday to Friday
   workflow_dispatch:
     inputs:

@@ -47,9 +47,11 @@ class Today(unittest.TestCase):
 
     def test_due_once_a_day_inside_its_window(self):
         sun_8pm = dt.datetime(2026, 7, 13, 2, 0, tzinfo=UTC)          # Sunday 20:00 Calgary (UTC-6)
-        self.assertEqual(T.due(sun_8pm, {}), 'evening')
-        self.assertIsNone(T.due(sun_8pm, {'evening': '2026-07-12'}))
-        self.assertIsNone(T.due(dt.datetime(2026, 7, 11, 2, 0, tzinfo=UTC), {}))          # Friday evening: no plan for Saturday
+        BOTH = ('evening', 'morning')
+        self.assertEqual(T.due(sun_8pm, {}, BOTH), 'evening')
+        self.assertIsNone(T.due(sun_8pm, {}))                                              # owner 2026-12-17: the evening plan is no longer scheduled
+        self.assertIsNone(T.due(sun_8pm, {'evening': '2026-07-12'}, BOTH))
+        self.assertIsNone(T.due(dt.datetime(2026, 7, 11, 2, 0, tzinfo=UTC), {}, BOTH))          # Friday evening: no plan for Saturday
         mon_615 = dt.datetime(2026, 7, 13, 12, 15, tzinfo=UTC)
         self.assertEqual(T.due(mon_615, {}), 'morning')
         self.assertIsNone(T.due(dt.datetime(2026, 7, 12, 12, 15, tzinfo=UTC), {}))        # Sunday morning
