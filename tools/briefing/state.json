@@ -2,9 +2,9 @@
  "lessons": {
   "cycle": 1,
   "last": {
-   "date": "2026-12-16",
-   "key": "seiden:25",
-   "title": "Important Rules to Follow"
+   "date": "2026-12-17",
+   "key": "baker:7",
+   "title": "Swing Trading: With the Trend and Against It"
   },
   "used": [
    "raja:1",
@@ -39,7 +39,8 @@
    "zoom:6",
    "raja:7",
    "course:7",
-   "seiden:25"
+   "seiden:25",
+   "baker:7"
   ]
  },
  "sent": {
@@ -74,6 +75,7 @@
   "2026-12-11": "2026-12-11T12:00:40Z",
   "2026-12-14": "2026-12-14T12:00:52Z",
   "2026-12-15": "2026-12-15T12:00:37Z",
-  "2026-12-16": "2026-12-16T12:00:47Z"
+  "2026-12-16": "2026-12-16T12:00:47Z",
+  "2026-12-17": "2026-12-17T12:00:31Z"
  }
 }
