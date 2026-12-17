@@ -19,9 +19,9 @@
      "verified": true
     }
    ],
-   "fetched_at": "2026-12-14T10:00:31Z",
+   "fetched_at": "2026-12-17T10:00:33Z",
    "source": "tradingview",
-   "tried_at": "2026-12-14T10:00:31Z"
+   "tried_at": "2026-12-17T10:00:33Z"
   },
   "fomc": {
    "error": null,
@@ -112,9 +112,9 @@
      "verified": true
     }
    ],
-   "fetched_at": "2026-12-14T10:00:31Z",
+   "fetched_at": "2026-12-17T10:00:33Z",
    "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
-   "tried_at": "2026-12-14T10:00:31Z"
+   "tried_at": "2026-12-17T10:00:33Z"
   },
   "nfp": {
    "error": null,
@@ -135,9 +135,9 @@
      "verified": true
     }
    ],
-   "fetched_at": "2026-12-14T10:00:31Z",
+   "fetched_at": "2026-12-17T10:00:33Z",
    "source": "tradingview",
-   "tried_at": "2026-12-14T10:00:31Z"
+   "tried_at": "2026-12-17T10:00:33Z"
   }
  }
 }
