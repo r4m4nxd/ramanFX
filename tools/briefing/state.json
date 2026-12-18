@@ -2,9 +2,9 @@
  "lessons": {
   "cycle": 1,
   "last": {
-   "date": "2026-12-17",
-   "key": "baker:7",
-   "title": "Swing Trading: With the Trend and Against It"
+   "date": "2026-12-18",
+   "key": "zoom:7",
+   "title": "Chain analysis Jan 1996 to Jan 1997: emotional wicks, the stay-away candle, starting trendlines from the recent valley and mapping all-time highs"
   },
   "used": [
    "raja:1",
@@ -40,11 +40,11 @@
    "raja:7",
    "course:7",
    "seiden:25",
-   "baker:7"
+   "baker:7",
+   "zoom:7"
   ]
  },
  "sent": {
-  "2026-11-02": "2026-11-02T12:00:32Z",
   "2026-11-03": "2026-11-03T12:00:33Z",
   "2026-11-04": "2026-11-04T12:00:30Z",
   "2026-11-05": "2026-11-05T12:00:32Z",
@@ -76,6 +76,7 @@
   "2026-12-14": "2026-12-14T12:00:52Z",
   "2026-12-15": "2026-12-15T12:00:37Z",
   "2026-12-16": "2026-12-16T12:00:47Z",
-  "2026-12-17": "2026-12-17T12:00:31Z"
+  "2026-12-17": "2026-12-17T12:00:31Z",
+  "2026-12-18": "2026-12-18T12:10:36Z"
  }
 }
