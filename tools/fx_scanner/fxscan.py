@@ -1278,6 +1278,8 @@ def main(argv=None) -> int:
             FB.write_season(res.get('analyses') or {})
         import fxfresh as FR                             # new areas after a big move (FTMO list), H1 .. MN
         FR.run(res, prefs, N.send, notify=notify, write=not a.no_write)
+        import fxradar as RD                             # RamanFX Radar: every market between its two areas + the results log
+        RD.run(shards, prefs, N.send, notify=notify, write=not a.no_write)
     if a.only:
         new_state['last_h4'] = state.get('last_h4')        # a partial run never marks the H1 / H4 bar as scanned
         new_state['last_h1'] = state.get('last_h1')

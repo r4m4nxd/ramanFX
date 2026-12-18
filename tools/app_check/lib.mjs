@@ -13,6 +13,7 @@ export const ROUTE_SAMPLES = {
   '/trades/:id': '/trades/app-check-missing-trade',   // unknown id: the page must still render (a "not found" card)
   '/plan/:id': '/plan/app-check-missing-plan',
   '/scanner/:ticker': '/scanner/AAPL',
+  '/radar/:sym': '/radar/EURUSD',
 };
 
 /** Every `<Route path="...">` in App.tsx, in source order, without the catch-all. */

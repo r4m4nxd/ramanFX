@@ -36,6 +36,7 @@ export const NAV: { to: string; label: string; short?: string; icon: IconName; m
   { to: '/strategies', label: 'Strategies', icon: 'strategy', group: 'Plan & tools', hint: 'Strategy performance', scoped: true },
   { to: '/risk', label: 'Risk rules', icon: 'shield', group: 'Plan & tools', hint: 'Daily loss and trade limits', scoped: true },
   { to: '/calculator', label: 'Calculator', icon: 'calculator', group: 'Plan & tools', hint: 'Lot size, pip value, R:R', scoped: true },
+  { to: '/radar', label: 'Radar', icon: 'target', group: 'Plan & tools', hint: 'Every market between its nearest buy area and sell area, with targets and results' },
   { to: '/scanner', label: 'Stock scanner', short: 'Scanner', icon: 'search', group: 'Plan & tools', hint: 'Daily S&P 500 buy setups at fresh demand and exit warnings, by the Raja rules' },
   { to: '/tfsa', label: 'TFSA buys', short: 'TFSA', icon: 'search', group: 'Plan & tools', hint: 'Stocks at a weekly / monthly / 3-month demand zone: inside, just left or near; insider buying first' },
   { to: '/insiders', label: 'Insider buys', short: 'Insiders', icon: 'eye', group: 'Plan & tools', hint: 'Insider cluster buys from SEC Form 4, with the scanner\'s zone context' },
@@ -409,7 +410,7 @@ export function Shell({ children }: { children: ReactNode }) {
               while a lazy page was still loading, leaving the new page invisible. */}
           <motion.div key={loc.pathname} data-page className={pageEnter}>
               {!deep && <motion.div className="lg:hidden land:hidden large-title mb-3 -mt-1 origin-left" aria-hidden="true" style={reduceMotion ? { opacity: bigOpacity } : { opacity: bigOpacity, filter: bigFilter, scale: bigScale }}>{title}</motion.div>}
-              {!hasTrades && !['/playbook', '/calculator', '/settings', '/risk', '/notebook', '/strategies', '/plan', '/guru', '/guide', '/news', '/chart', '/design', '/learn', '/ask', '/practice', '/bot-guide', '/checklist', '/tools', '/zones', '/scanner', '/fx', '/market-hours', '/today', '/desk', '/moves', '/insiders', '/train'].some(p => loc.pathname.startsWith(p)) ? <Welcome onImport={() => setImportOpen(true)} /> : children}
+              {!hasTrades && !['/playbook', '/calculator', '/settings', '/risk', '/notebook', '/strategies', '/plan', '/guru', '/guide', '/news', '/chart', '/design', '/learn', '/ask', '/practice', '/bot-guide', '/checklist', '/tools', '/zones', '/scanner', '/fx', '/market-hours', '/today', '/desk', '/moves', '/insiders', '/train', '/radar'].some(p => loc.pathname.startsWith(p)) ? <Welcome onImport={() => setImportOpen(true)} /> : children}
           </motion.div>
         </main>
       </div>

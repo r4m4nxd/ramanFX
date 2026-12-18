@@ -55,19 +55,21 @@ export const Moves = lazyPage(() => import('@/pages/Moves'));
 export const Insiders = lazyPage(() => import('@/pages/Insiders'));
 export const Tfsa = lazyPage(() => import('@/pages/Tfsa'));
 export const Train = lazyPage(() => import('@/pages/Train'));
+export const Radar = lazyPage(() => import('@/pages/Radar'));
+export const RadarMarket = lazyPage(() => import('@/pages/RadarMarket'));
 
 /** First path segment → page, for prefetching on hover / touch-down / focus of a link. */
 const BY_PATH: Record<string, LazyPage> = {
   journal: Journal, trades: Trades, reports: Reports, design: DesignSystem, learn: Learn, checklist: ChecklistPage, ask: Ask,
   practice: Sandbox, 'bot-guide': BotGuide, tools: Tools, calendar: CalendarPage, heatmaps: Heatmaps, plan: Planner, guru: Guru,
   guide: Guide, news: News, chart: ChartPage, playbook: Playbook, calculator: Calculator, risk: Risk, strategies: Strategies,
-  notebook: Notebook, exits: Exits, settings: Settings, zones: Zones, scanner: Scanner, 'market-hours': MarketHours, today: Today, desk: Desk, moves: Moves, insiders: Insiders, tfsa: Tfsa, train: Train,
+  notebook: Notebook, exits: Exits, settings: Settings, zones: Zones, scanner: Scanner, 'market-hours': MarketHours, today: Today, desk: Desk, moves: Moves, insiders: Insiders, tfsa: Tfsa, train: Train, radar: Radar,
 };
 
 /** Start downloading the page behind `to` (no-op for the dashboard, which ships in the main bundle). */
 export function prefetchRoute(to: string) {
   const seg = to.split(/[?#]/)[0].split('/').filter(Boolean);
-  const page = seg[0] === 'trades' && seg.length > 1 ? TradeDetail : seg[0] === 'scanner' && seg[1] === 'fx' ? Fx : seg[0] === 'scanner' && seg.length > 1 ? Stock : BY_PATH[seg[0] ?? ''];
+  const page = seg[0] === 'trades' && seg.length > 1 ? TradeDetail : seg[0] === 'scanner' && seg[1] === 'fx' ? Fx : seg[0] === 'radar' && seg.length > 1 ? RadarMarket : seg[0] === 'scanner' && seg.length > 1 ? Stock : BY_PATH[seg[0] ?? ''];
   void page?.preload().catch(() => {});
 }
 
@@ -75,4 +77,4 @@ export function prefetchRoute(to: string) {
 export const prefetchProps = (to: string) => ({ onPointerEnter: () => prefetchRoute(to), onPointerDown: () => prefetchRoute(to), onFocus: () => prefetchRoute(to) });
 
 /** Idle preload order: the pages a phone user reaches first, then the rest; heavy reading pages last. */
-export const PRELOAD: LazyPage[] = [Journal, Trades, TradeDetail, Planner, Reports, CalendarPage, Heatmaps, Guru, Playbook, Calculator, Risk, Strategies, Notebook, Exits, Zones, Scanner, Stock, Fx, MarketHours, Moves, Settings, ChecklistPage, Tools, Train, Guide, News, ChartPage, Ask, BotGuide, Sandbox, Learn];
+export const PRELOAD: LazyPage[] = [Journal, Trades, TradeDetail, Planner, Reports, CalendarPage, Heatmaps, Guru, Playbook, Calculator, Risk, Strategies, Notebook, Exits, Zones, Scanner, Stock, Fx, Radar, RadarMarket, MarketHours, Moves, Settings, ChecklistPage, Tools, Train, Guide, News, ChartPage, Ask, BotGuide, Sandbox, Learn];
