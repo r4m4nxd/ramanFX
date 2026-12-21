@@ -730,20 +730,36 @@ def fx_closed(t: dt.datetime) -> bool:
     return (wd == 4 and h >= 21) or wd == 5 or (wd == 6 and h < 22)
 
 
-def first_candles(tries: int = 3, pause: float = 5.0, sleep=time.sleep) -> Tuple[Optional[str], Optional[str]]:
+def first_candles(tries: int = 3, pause: float = 5.0, sleep=time.sleep, log=print) -> Tuple[Optional[str], Optional[str]]:
     """(newest H4, newest H1) labels. A refused or failed answer is tried again after a short pause (the host's
-    breaker is cleared first), so one bad reply does not fail the whole run."""
+    breaker is cleared first), so one bad reply does not fail the whole run. 2026-12-21: OANDA refused the key (401)
+    and stopped every run although the bars come from Pepperstone; with the cTrader feed on, the candle clock is read
+    from Pepperstone when OANDA does not answer (no token, refused, down)."""
     for i in range(tries):
         try:
+            O.token()
             return O.latest_h4(), O.latest_h1()
-        except O.NoToken:
-            raise
-        except Exception:  # noqa: BLE001
-            if i == tries - 1:
+        except Exception as e:  # noqa: BLE001
+            if CTF.enabled():
+                log(f'OANDA candle check failed ({type(e).__name__}: {str(e)[:80]}): using Pepperstone for the newest candle')
+                return CTF.latest('H4'), CTF.latest('H1')
+            if isinstance(e, O.NoToken) or i == tries - 1:
                 raise
             SD.report_ok('https://' + O.host())
             sleep(pause * (i + 1))
     return None, None
+
+
+def newest_h1(log=print) -> Optional[str]:
+    """The quick check's newest H1 label: OANDA, else Pepperstone (cTrader feed on)."""
+    try:
+        O.token()
+        return O.latest_h1()
+    except Exception as e:  # noqa: BLE001
+        if not CTF.enabled():
+            raise
+        log(f'OANDA candle check failed ({type(e).__name__}): using Pepperstone')
+        return CTF.latest('H1')
 
 
 # ---- OANDA getter ----------------------------------------------------------------------------------------------------
@@ -1094,8 +1110,7 @@ def main(argv=None) -> int:
     if a.check:
         st = load_state()
         try:
-            O.token()
-            h1 = O.latest_h1()
+            h1 = newest_h1()
         except Exception as e:  # noqa: BLE001  (no token / OANDA down: let the full run report it, once a day)
             print(f'check failed ({type(e).__name__}): running the scan step to report it')
             gh_output(scan='true', crypto='false')
@@ -1133,13 +1148,12 @@ def main(argv=None) -> int:
     state = load_state()
     notify = not a.no_notify
     try:
-        O.token()
         h4, h1 = first_candles()
     except O.NoToken as e:
         notify_failure(str(e), state, notify)
         return 2
     except Exception as e:  # noqa: BLE001
-        why = f'OANDA not reachable ({type(e).__name__}: {str(e)[:100]})'
+        why = f'{"OANDA and Pepperstone" if CTF.enabled() else "OANDA"} not reachable ({type(e).__name__}: {str(e)[:100]})'
         if fx_closed(now_utc()):
             # 2026-11-14: OANDA answered 401 for a while after the Friday close; nothing to scan then, so no alarm
             print(f'FX scan skipped (market closed): {why}')

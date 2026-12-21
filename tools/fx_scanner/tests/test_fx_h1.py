@@ -193,10 +193,27 @@ class StartRobust(unittest.TestCase):
             if len(calls) < 3:
                 raise RuntimeError('HTTP Error 401')
             return '2026-11-12T12:00'
-        with mock.patch.object(O, 'latest_h4', side_effect=h4), mock.patch.object(O, 'latest_h1', return_value='2026-11-12T15:00'):
+        off = mock.patch.object(X.CTF, 'enabled', return_value=False)
+        with off, mock.patch.dict(os.environ, {'OANDA_API_TOKEN': 'x'}), mock.patch.object(O, 'latest_h4', side_effect=h4), \
+                mock.patch.object(O, 'latest_h1', return_value='2026-11-12T15:00'):
             self.assertEqual(X.first_candles(sleep=lambda s: None), ('2026-11-12T12:00', '2026-11-12T15:00'))
-        with mock.patch.object(O, 'latest_h4', side_effect=RuntimeError('down')):
+        with off, mock.patch.dict(os.environ, {'OANDA_API_TOKEN': 'x'}), mock.patch.object(O, 'latest_h4', side_effect=RuntimeError('down')):
             self.assertRaises(RuntimeError, X.first_candles, sleep=lambda s: None)
+
+    def test_pepperstone_clock_when_oanda_refuses(self):
+        # 2026-12-21: OANDA answered 401 on every run; the bars come from Pepperstone, so the candle check does too
+        logs = []
+        with mock.patch.dict(os.environ, {'OANDA_API_TOKEN': 'x'}), mock.patch.object(O, 'latest_h4', side_effect=RuntimeError('HTTP Error 401: Unauthorized')), \
+                mock.patch.object(O, 'latest_h1', side_effect=RuntimeError('HTTP Error 401: Unauthorized')), mock.patch.object(X.CTF, 'enabled', return_value=True), \
+                mock.patch.object(X.CTF, 'latest', side_effect=lambda tf: {'H4': '2026-12-21T12:00', 'H1': '2026-12-21T15:00'}[tf]):
+            self.assertEqual(X.first_candles(sleep=lambda s: None, log=logs.append), ('2026-12-21T12:00', '2026-12-21T15:00'))
+            self.assertEqual(X.newest_h1(log=logs.append), '2026-12-21T15:00')
+        self.assertIn('Pepperstone', logs[0])
+        with mock.patch.dict(os.environ, {'OANDA_API_TOKEN': ''}), mock.patch.object(X.CTF, 'enabled', return_value=True), \
+                mock.patch.object(X.CTF, 'latest', return_value='2026-12-21T16:00'):
+            self.assertEqual(X.first_candles(sleep=lambda s: None, log=logs.append), ('2026-12-21T16:00', '2026-12-21T16:00'))
+        with mock.patch.dict(os.environ, {'OANDA_API_TOKEN': ''}), mock.patch.object(X.CTF, 'enabled', return_value=False):
+            self.assertRaises(O.NoToken, X.first_candles, sleep=lambda s: None)
 
 
 if __name__ == '__main__':

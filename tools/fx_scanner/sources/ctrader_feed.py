@@ -206,6 +206,12 @@ def recent(sym: str, tf: str, count: int = 400) -> List[Bar]:
     return [Bar(r[0], r[1], r[2], r[3], r[4], r[5]) for r in rows[-count:]]
 
 
+def latest(tf: str, sym: str = 'EURUSD', now: Optional[float] = None) -> Optional[str]:
+    """Label of the newest closed `tf` bar of `sym` (the scan's "is there a new candle" check, when OANDA is away)."""
+    rows = _history(symbol_id(sym), tf, None, 3, now or time.time(), sym)
+    return rows[-1][0] if rows else None
+
+
 def bars(sym: str) -> Dict[str, List[Bar]]:
     sid = symbol_id(sym)
     s = sym.split(':', 1)[-1].upper()
