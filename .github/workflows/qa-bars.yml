@@ -20,6 +20,10 @@ on:
         description: 'Timeframes (MN,W1,D1,H4,H1,M15; empty = all)'
         type: string
         default: ''
+      deep:
+        description: 'Full history (MN/W1/D1 since 2002, H4 2010, H1 2018); syms "study" = the zone-study markets'
+        type: boolean
+        default: false
       feed:
         description: 'oanda (default) or pepperstone: the owner chart feed, written to qa/bars/<SYM>_PEP (give syms and tfs)'
         type: string
@@ -35,7 +39,7 @@ concurrency:
 jobs:
   qa-bars:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     env:
       OANDA_ENV: ${{ vars.OANDA_ENV || 'practice' }}
       PYTHONTZPATH: ''
@@ -80,10 +84,12 @@ jobs:
           ARGS=()
           if [ -n "$SYMS" ]; then ARGS+=(--syms "$SYMS"); fi
           if [ -n "$TFS" ]; then ARGS+=(--tfs "$TFS"); fi
+          if [ "$DEEP" = "true" ]; then ARGS+=(--deep); fi
           python tools/fx_scanner/qa_bars.py --out qa/bars "${ARGS[@]}"
         env:
           SYMS: ${{ github.event.inputs.syms }}
           TFS: ${{ github.event.inputs.tfs }}
+          DEEP: ${{ github.event.inputs.deep }}
           OANDA_API_TOKEN: ${{ secrets.OANDA_API_TOKEN }}
 
       - name: Summary

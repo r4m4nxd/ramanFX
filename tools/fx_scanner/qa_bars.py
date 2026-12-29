@@ -16,7 +16,8 @@ is fetched: no other OANDA alignment matches MT5 better.
 Paging: OANDA returns at most 5000 candles per request, so each history is read in from / to windows of 4500 candles
 (the newest window: from + count=5000, since `to` may not be in the future); overlapping candles are de-duplicated by
 time. Ranges (now = run time): MN since 2005-01, W1 since 2015-01, D1 since 2018-01, H4 the last 730 days, H1 the last
-183 days, M15 the last 42 days.
+183 days, M15 the last 42 days. --deep: MN / W1 / D1 since 2002, H4 since 2010, H1 since 2018 (--syms study = the
+zone-study markets).
 
 Output (compact JSON, one file per symbol and timeframe, MT5 symbol names):
     <out>/<SYM>/<TF>.json   {"sym","oanda","tf","price":"bid","clock","align","generated","n","first","last",
@@ -48,7 +49,12 @@ SYMS: Dict[str, str] = {
     'XAUUSD': 'XAU_USD', 'AUDUSD': 'AUD_USD', 'EURUSD': 'EUR_USD', 'GBPUSD': 'GBP_USD', 'GBPJPY': 'GBP_JPY',
     'USDJPY': 'USD_JPY', 'NZDUSD': 'NZD_USD', 'USDCAD': 'USD_CAD', 'XAGUSD': 'XAG_USD', 'US30': 'US30_USD',
     'NAS100': 'NAS100_USD',
+    # the other markets of the zone-study set (named as on the OANDA charts)
+    'USDCHF': 'USD_CHF', 'EURJPY': 'EUR_JPY', 'EURGBP': 'EUR_GBP', 'AUDJPY': 'AUD_JPY', 'SPX500USD': 'SPX500_USD',
+    'WTICOUSD': 'WTICO_USD',
 }
+STUDY = ['EURUSD', 'AUDUSD', 'GBPUSD', 'USDJPY', 'USDCAD', 'USDCHF', 'EURJPY', 'EURGBP', 'AUDJPY', 'GBPJPY',
+         'SPX500USD', 'WTICOUSD', 'XAUUSD', 'XAGUSD']
 # TF -> (fixed start date, or None) / look-back days
 PLAN: Dict[str, Tuple[Optional[dt.datetime], Optional[int]]] = {
     'MN': (dt.datetime(2005, 1, 1), None),
@@ -56,6 +62,15 @@ PLAN: Dict[str, Tuple[Optional[dt.datetime], Optional[int]]] = {
     'D1': (dt.datetime(2018, 1, 1), None),
     'H4': (None, 730),
     'H1': (None, 183),
+    'M15': (None, 42),
+}
+# --deep: the whole history OANDA keeps (zone study from the first drawing to now)
+DEEP: Dict[str, Tuple[Optional[dt.datetime], Optional[int]]] = {
+    'MN': (dt.datetime(2002, 1, 1), None),
+    'W1': (dt.datetime(2002, 1, 1), None),
+    'D1': (dt.datetime(2002, 1, 1), None),
+    'H4': (dt.datetime(2010, 1, 1), None),
+    'H1': (dt.datetime(2018, 1, 1), None),
     'M15': (None, 42),
 }
 SEC = {'M15': 900, 'H1': 3600, 'H4': 4 * 3600, 'D1': 86400, 'W1': 7 * 86400, 'MN': 31 * 86400}
@@ -126,7 +141,7 @@ def to_bars(cs: List[dict], tf: str) -> Tuple[List[list], bool, int]:
 
 
 def run(out_dir: str, syms: List[str], tfs: List[str], now: Optional[dt.datetime] = None,
-        get: Optional[Callable[[str], bytes]] = None) -> Dict:
+        get: Optional[Callable[[str], bytes]] = None, deep: bool = False) -> Dict:
     now = now or dt.datetime.now(dt.timezone.utc).replace(tzinfo=None, microsecond=0)
     get = get or O.default_get
     index: Dict = {'generated': rfc(now), 'price': 'bid', 'clock': CLOCK, 'align': O.ALIGN, 'source': f'OANDA {O.host()}',
@@ -141,7 +156,7 @@ def run(out_dir: str, syms: List[str], tfs: List[str], now: Optional[dt.datetime
         name = SYMS[sym]
         ent = index['symbols'].setdefault(sym, {'oanda': name, 'tfs': {}})
         for tf in tfs:
-            fixed, days = PLAN[tf]
+            fixed, days = (DEEP if deep else PLAN)[tf]
             start = fixed or (now - dt.timedelta(days=days or 0))
             try:
                 cs, pages = fetch(name, tf, start, now, get)
@@ -174,14 +189,17 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument('--out', default='qa/bars')
     ap.add_argument('--syms', default=','.join(SYMS))
     ap.add_argument('--tfs', default=','.join(PLAN))
+    ap.add_argument('--deep', action='store_true', help='full history (MN / W1 / D1 since 2002, H4 2010, H1 2018)')
     a = ap.parse_args(argv)
+    if a.syms.strip().lower() == 'study':
+        a.syms = ','.join(STUDY)
     syms = [s.strip().upper() for s in a.syms.split(',') if s.strip()]
     tfs = [t.strip().upper() for t in a.tfs.split(',') if t.strip()]
     bad = [s for s in syms if s not in SYMS] + [t for t in tfs if t not in PLAN]
     if bad:
         print(f'unknown symbol / TF: {bad} (symbols {list(SYMS)}, TFs {list(PLAN)})')
         return 2
-    index = run(a.out, syms, tfs)
+    index = run(a.out, syms, tfs, deep=a.deep)
     got = sum(len(e['tfs']) for e in index['symbols'].values())
     print(f'qa-bars: {got} / {len(syms) * len(tfs)} files, {len(index["errors"])} errors')
     return 1 if index['errors'] else 0
