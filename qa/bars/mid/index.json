@@ -1,0 +1,645 @@
+{
+ "generated": "2026-12-29T16:47:53Z",
+ "price": "bid",
+ "clock": "server time = New York + 7 h (Pepperstone MT5 GMT+2 / GMT+3, 00:00 = 17:00 New York)",
+ "align": {
+  "alignmentTimezone": "America/New_York",
+  "dailyAlignment": "17",
+  "weeklyAlignment": "Friday"
+ },
+ "source": "OANDA api-fxpractice.oanda.com",
+ "format": "[label, o, h, l, c], oldest first; label = server time YYYY-MM-DDTHH:MM (W1: Saturday 00:00; MT5 shows Sunday)",
+ "symbols": {
+  "EURUSD": {
+   "oanda": "EUR_USD",
+   "tfs": {
+    "MN": {
+     "n": 295,
+     "first": "2002-06-01T00:00",
+     "last": "2026-12-01T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "W1": {
+     "n": 1286,
+     "first": "2002-05-11T00:00",
+     "last": "2026-12-26T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "D1": {
+     "n": 7223,
+     "first": "2002-05-07T00:00",
+     "last": "2026-12-29T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 3
+    },
+    "H4": {
+     "n": 27186,
+     "first": "2010-01-01T00:00",
+     "last": "2026-12-29T16:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 9
+    },
+    "H1": {
+     "n": 55952,
+     "first": "2018-01-02T00:00",
+     "last": "2026-12-29T18:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 18
+    }
+   }
+  },
+  "AUDUSD": {
+   "oanda": "AUD_USD",
+   "tfs": {
+    "MN": {
+     "n": 295,
+     "first": "2002-06-01T00:00",
+     "last": "2026-12-01T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "W1": {
+     "n": 1286,
+     "first": "2002-05-11T00:00",
+     "last": "2026-12-26T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "D1": {
+     "n": 7162,
+     "first": "2002-05-07T00:00",
+     "last": "2026-12-29T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 3
+    },
+    "H4": {
+     "n": 27157,
+     "first": "2010-01-01T00:00",
+     "last": "2026-12-29T16:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 9
+    },
+    "H1": {
+     "n": 55946,
+     "first": "2018-01-02T00:00",
+     "last": "2026-12-29T18:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 18
+    }
+   }
+  },
+  "GBPUSD": {
+   "oanda": "GBP_USD",
+   "tfs": {
+    "MN": {
+     "n": 295,
+     "first": "2002-06-01T00:00",
+     "last": "2026-12-01T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "W1": {
+     "n": 1286,
+     "first": "2002-05-11T00:00",
+     "last": "2026-12-26T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "D1": {
+     "n": 7199,
+     "first": "2002-05-07T00:00",
+     "last": "2026-12-29T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 3
+    },
+    "H4": {
+     "n": 27137,
+     "first": "2010-01-01T00:00",
+     "last": "2026-12-29T16:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 9
+    },
+    "H1": {
+     "n": 55956,
+     "first": "2018-01-02T00:00",
+     "last": "2026-12-29T18:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 18
+    }
+   }
+  },
+  "USDJPY": {
+   "oanda": "USD_JPY",
+   "tfs": {
+    "MN": {
+     "n": 295,
+     "first": "2002-06-01T00:00",
+     "last": "2026-12-01T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "W1": {
+     "n": 1286,
+     "first": "2002-05-11T00:00",
+     "last": "2026-12-26T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "D1": {
+     "n": 7223,
+     "first": "2002-05-07T00:00",
+     "last": "2026-12-29T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 3
+    },
+    "H4": {
+     "n": 27158,
+     "first": "2010-01-01T00:00",
+     "last": "2026-12-29T16:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 9
+    },
+    "H1": {
+     "n": 55969,
+     "first": "2018-01-02T00:00",
+     "last": "2026-12-29T18:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 18
+    }
+   }
+  },
+  "USDCAD": {
+   "oanda": "USD_CAD",
+   "tfs": {
+    "MN": {
+     "n": 295,
+     "first": "2002-06-01T00:00",
+     "last": "2026-12-01T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "W1": {
+     "n": 1286,
+     "first": "2002-05-11T00:00",
+     "last": "2026-12-26T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "D1": {
+     "n": 7185,
+     "first": "2002-05-08T00:00",
+     "last": "2026-12-29T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 3
+    },
+    "H4": {
+     "n": 27145,
+     "first": "2010-01-01T00:00",
+     "last": "2026-12-29T16:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 9
+    },
+    "H1": {
+     "n": 55978,
+     "first": "2018-01-02T00:00",
+     "last": "2026-12-29T18:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 18
+    }
+   }
+  },
+  "USDCHF": {
+   "oanda": "USD_CHF",
+   "tfs": {
+    "MN": {
+     "n": 295,
+     "first": "2002-06-01T00:00",
+     "last": "2026-12-01T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "W1": {
+     "n": 1286,
+     "first": "2002-05-11T00:00",
+     "last": "2026-12-26T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "D1": {
+     "n": 7206,
+     "first": "2002-05-07T00:00",
+     "last": "2026-12-29T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 3
+    },
+    "H4": {
+     "n": 27139,
+     "first": "2010-01-03T20:00",
+     "last": "2026-12-29T16:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 9
+    },
+    "H1": {
+     "n": 55956,
+     "first": "2018-01-02T00:00",
+     "last": "2026-12-29T18:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 18
+    }
+   }
+  },
+  "EURJPY": {
+   "oanda": "EUR_JPY",
+   "tfs": {
+    "MN": {
+     "n": 295,
+     "first": "2002-06-01T00:00",
+     "last": "2026-12-01T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "W1": {
+     "n": 1286,
+     "first": "2002-05-11T00:00",
+     "last": "2026-12-26T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "D1": {
+     "n": 7228,
+     "first": "2002-05-07T00:00",
+     "last": "2026-12-29T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 3
+    },
+    "H4": {
+     "n": 27149,
+     "first": "2010-01-01T00:00",
+     "last": "2026-12-29T16:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 9
+    },
+    "H1": {
+     "n": 55944,
+     "first": "2018-01-02T00:00",
+     "last": "2026-12-29T18:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 18
+    }
+   }
+  },
+  "EURGBP": {
+   "oanda": "EUR_GBP",
+   "tfs": {
+    "MN": {
+     "n": 295,
+     "first": "2002-06-01T00:00",
+     "last": "2026-12-01T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "W1": {
+     "n": 1286,
+     "first": "2002-05-11T00:00",
+     "last": "2026-12-26T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "D1": {
+     "n": 7210,
+     "first": "2002-05-08T00:00",
+     "last": "2026-12-29T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 3
+    },
+    "H4": {
+     "n": 27126,
+     "first": "2010-01-01T00:00",
+     "last": "2026-12-29T16:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 9
+    },
+    "H1": {
+     "n": 55952,
+     "first": "2018-01-02T00:00",
+     "last": "2026-12-29T18:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 18
+    }
+   }
+  },
+  "AUDJPY": {
+   "oanda": "AUD_JPY",
+   "tfs": {
+    "MN": {
+     "n": 271,
+     "first": "2004-06-01T00:00",
+     "last": "2026-12-01T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "W1": {
+     "n": 1178,
+     "first": "2004-06-05T00:00",
+     "last": "2026-12-26T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "D1": {
+     "n": 6549,
+     "first": "2004-06-01T00:00",
+     "last": "2026-12-29T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 3
+    },
+    "H4": {
+     "n": 27160,
+     "first": "2010-01-01T00:00",
+     "last": "2026-12-29T16:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 9
+    },
+    "H1": {
+     "n": 55963,
+     "first": "2018-01-02T00:00",
+     "last": "2026-12-29T18:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 18
+    }
+   }
+  },
+  "GBPJPY": {
+   "oanda": "GBP_JPY",
+   "tfs": {
+    "MN": {
+     "n": 295,
+     "first": "2002-06-01T00:00",
+     "last": "2026-12-01T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "W1": {
+     "n": 1286,
+     "first": "2002-05-11T00:00",
+     "last": "2026-12-26T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "D1": {
+     "n": 7225,
+     "first": "2002-05-08T00:00",
+     "last": "2026-12-29T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 3
+    },
+    "H4": {
+     "n": 27133,
+     "first": "2010-01-01T00:00",
+     "last": "2026-12-29T16:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 9
+    },
+    "H1": {
+     "n": 55958,
+     "first": "2018-01-02T00:00",
+     "last": "2026-12-29T18:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 18
+    }
+   }
+  },
+  "SPX500USD": {
+   "oanda": "SPX500_USD",
+   "tfs": {
+    "MN": {
+     "n": 285,
+     "first": "2003-04-01T00:00",
+     "last": "2026-12-01T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "W1": {
+     "n": 1241,
+     "first": "2003-03-22T00:00",
+     "last": "2026-12-26T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "D1": {
+     "n": 6184,
+     "first": "2003-03-24T00:00",
+     "last": "2026-12-29T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 3
+    },
+    "H4": {
+     "n": 26265,
+     "first": "2010-01-04T00:00",
+     "last": "2026-12-29T16:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 9
+    },
+    "H1": {
+     "n": 53063,
+     "first": "2018-01-02T01:00",
+     "last": "2026-12-29T18:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 18
+    }
+   }
+  },
+  "WTICOUSD": {
+   "oanda": "WTICO_USD",
+   "tfs": {
+    "MN": {
+     "n": 287,
+     "first": "2003-02-01T00:00",
+     "last": "2026-12-01T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "W1": {
+     "n": 1249,
+     "first": "2003-01-25T00:00",
+     "last": "2026-12-26T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "D1": {
+     "n": 6486,
+     "first": "2003-01-23T00:00",
+     "last": "2026-12-29T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 3
+    },
+    "H4": {
+     "n": 26405,
+     "first": "2010-01-01T00:00",
+     "last": "2026-12-29T16:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 9
+    },
+    "H1": {
+     "n": 53151,
+     "first": "2018-01-02T01:00",
+     "last": "2026-12-29T18:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 18
+    }
+   }
+  },
+  "XAUUSD": {
+   "oanda": "XAU_USD",
+   "tfs": {
+    "MN": {
+     "n": 249,
+     "first": "2006-04-01T00:00",
+     "last": "2026-12-01T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "W1": {
+     "n": 1084,
+     "first": "2006-03-25T00:00",
+     "last": "2026-12-26T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "D1": {
+     "n": 5743,
+     "first": "2006-03-20T00:00",
+     "last": "2026-12-29T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 3
+    },
+    "H4": {
+     "n": 26909,
+     "first": "2010-01-01T00:00",
+     "last": "2026-12-29T16:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 9
+    },
+    "H1": {
+     "n": 53173,
+     "first": "2018-01-02T01:00",
+     "last": "2026-12-29T18:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 18
+    }
+   }
+  },
+  "XAGUSD": {
+   "oanda": "XAG_USD",
+   "tfs": {
+    "MN": {
+     "n": 249,
+     "first": "2006-04-01T00:00",
+     "last": "2026-12-01T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "W1": {
+     "n": 1084,
+     "first": "2006-03-25T00:00",
+     "last": "2026-12-26T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "D1": {
+     "n": 5664,
+     "first": "2006-03-20T00:00",
+     "last": "2026-12-29T00:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 3
+    },
+    "H4": {
+     "n": 26862,
+     "first": "2010-01-01T00:00",
+     "last": "2026-12-29T16:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 9
+    },
+    "H1": {
+     "n": 53165,
+     "first": "2018-01-02T01:00",
+     "last": "2026-12-29T18:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 18
+    }
+   }
+  }
+ },
+ "errors": []
+}
