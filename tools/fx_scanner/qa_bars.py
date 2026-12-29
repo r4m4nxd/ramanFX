@@ -83,8 +83,11 @@ def rfc(t: dt.datetime) -> str:
     return t.strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
+PRICE = 'BA'                        # --mid: 'M' (TradingView's OANDA charts show mid prices)
+
+
 def url(name: str, tf: str, frm: dt.datetime, to: Optional[dt.datetime]) -> str:
-    q = {'granularity': C.GRAN[tf], 'price': 'BA', **O.ALIGN, 'from': rfc(frm)}
+    q = {'granularity': C.GRAN[tf], 'price': PRICE, **O.ALIGN, 'from': rfc(frm)}
     if to is None:
         q['count'] = str(MAX_COUNT)
     else:
@@ -189,8 +192,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument('--out', default='qa/bars')
     ap.add_argument('--syms', default=','.join(SYMS))
     ap.add_argument('--tfs', default=','.join(PLAN))
+    ap.add_argument('--mid', action='store_true', help='mid prices (as TradingView OANDA charts) instead of bid')
     ap.add_argument('--deep', action='store_true', help='full history (MN / W1 / D1 since 2002, H4 2010, H1 2018)')
     a = ap.parse_args(argv)
+    global PRICE
+    if a.mid:
+        PRICE = 'M'
     if a.syms.strip().lower() == 'study':
         a.syms = ','.join(STUDY)
     syms = [s.strip().upper() for s in a.syms.split(',') if s.strip()]
