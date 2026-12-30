@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-30T19:59:21Z",
+ "generated": "2026-12-30T20:00:52Z",
  "price": "bid",
  "clock": "server time = New York + 7 h (Pepperstone MT5 GMT+2 / GMT+3, 00:00 = 17:00 New York)",
  "align": {
@@ -594,9 +594,9 @@
      "pages": 1
     },
     "M5": {
-     "n": 56,
-     "first": "2026-12-16T20:00",
-     "last": "2026-12-30T20:00",
+     "n": 2446,
+     "first": "2026-12-16T22:00",
+     "last": "2026-12-30T22:00",
      "forming": true,
      "misaligned": 0,
      "pages": 1
