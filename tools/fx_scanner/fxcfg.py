@@ -259,6 +259,8 @@ def label(utc_s: str, tf: str, strict: bool = True) -> str:
         off = None
         if tf == 'M15' and (t.minute % 15 or t.second):
             off = 'M15'
+        elif tf == 'M5' and (t.minute % 5 or t.second):
+            off = 'M5'
         elif tf == 'H1' and (t.minute or t.second):
             off = 'H1'
         elif tf == 'H4' and (t.minute or t.second or t.hour % 4):
@@ -286,6 +288,9 @@ def label(utc_s: str, tf: str, strict: bool = True) -> str:
         return d.isoformat() + 'T00:00'
     if tf == 'D1':
         return (t + dt.timedelta(hours=12)).date().isoformat() + 'T00:00'
+    if tf == 'M5':                                        # chart checks (qa_bars.py) only
+        t = t + dt.timedelta(minutes=2)
+        return t.replace(minute=t.minute - t.minute % 5, second=0).strftime('%Y-%m-%dT%H:%M')
     if tf == 'M15':                                       # the realignment check (realign.py) only
         t = t + dt.timedelta(minutes=7)
         return t.replace(minute=t.minute - t.minute % 15, second=0).strftime('%Y-%m-%dT%H:%M')
