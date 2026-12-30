@@ -2,9 +2,9 @@
  "lessons": {
   "cycle": 1,
   "last": {
-   "date": "2026-12-29",
-   "key": "raja:9",
-   "title": "Zoom Q&A: Target First, Then Lower Timeframes"
+   "date": "2026-12-30",
+   "key": "course:9",
+   "title": "Dividend Investing Using Supply and Demand Zones"
   },
   "used": [
    "raja:1",
@@ -47,7 +47,8 @@
    "seiden:29",
    "baker:8",
    "zoom:8",
-   "raja:9"
+   "raja:9",
+   "course:9"
   ]
  },
  "sent": {
@@ -80,6 +81,7 @@
   "2026-12-23": "2026-12-23T12:01:02Z",
   "2026-12-24": "2026-12-24T12:00:37Z",
   "2026-12-28": "2026-12-28T12:01:00Z",
-  "2026-12-29": "2026-12-29T12:00:42Z"
+  "2026-12-29": "2026-12-29T12:00:42Z",
+  "2026-12-30": "2026-12-30T12:00:44Z"
  }
 }
