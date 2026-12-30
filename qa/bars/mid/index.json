@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-29T16:47:53Z",
+ "generated": "2026-12-30T19:59:21Z",
  "price": "bid",
  "clock": "server time = New York + 7 h (Pepperstone MT5 GMT+2 / GMT+3, 00:00 = 17:00 New York)",
  "align": {
@@ -586,12 +586,28 @@
      "pages": 9
     },
     "H1": {
-     "n": 53173,
-     "first": "2018-01-02T01:00",
-     "last": "2026-12-29T18:00",
+     "n": 2977,
+     "first": "2026-06-30T22:00",
+     "last": "2026-12-30T21:00",
      "forming": true,
      "misaligned": 0,
-     "pages": 18
+     "pages": 1
+    },
+    "M5": {
+     "n": 56,
+     "first": "2026-12-16T20:00",
+     "last": "2026-12-30T20:00",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
+    },
+    "M15": {
+     "n": 2637,
+     "first": "2026-11-18T21:45",
+     "last": "2026-12-30T21:45",
+     "forming": true,
+     "misaligned": 0,
+     "pages": 1
     }
    }
   },
