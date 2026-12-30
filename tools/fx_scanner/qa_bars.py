@@ -63,6 +63,7 @@ PLAN: Dict[str, Tuple[Optional[dt.datetime], Optional[int]]] = {
     'H4': (None, 730),
     'H1': (None, 183),
     'M15': (None, 42),
+    'M5': (None, 14),
 }
 # --deep: the whole history OANDA keeps (zone study from the first drawing to now)
 DEEP: Dict[str, Tuple[Optional[dt.datetime], Optional[int]]] = {
@@ -72,8 +73,9 @@ DEEP: Dict[str, Tuple[Optional[dt.datetime], Optional[int]]] = {
     'H4': (dt.datetime(2010, 1, 1), None),
     'H1': (dt.datetime(2018, 1, 1), None),
     'M15': (None, 42),
+    'M5': (None, 14),
 }
-SEC = {'M15': 900, 'H1': 3600, 'H4': 4 * 3600, 'D1': 86400, 'W1': 7 * 86400, 'MN': 31 * 86400}
+SEC = {'M5': 300, 'M15': 900, 'H1': 3600, 'H4': 4 * 3600, 'D1': 86400, 'W1': 7 * 86400, 'MN': 31 * 86400}
 WINDOW = 4500                       # candles per from / to window (OANDA's cap is 5000)
 MAX_COUNT = 5000
 CLOCK = 'server time = New York + 7 h (Pepperstone MT5 GMT+2 / GMT+3, 00:00 = 17:00 New York)'

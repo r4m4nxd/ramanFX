@@ -47,7 +47,7 @@ DIR_CHAIN = {'H1': ('H1', 'H4', 'D1', 'W1'), 'H4': ('H4', 'D1', 'W1', 'MN'), 'D1
 # location; enter on D1 / H4 / H1). A W1 / MN zone that passes every rule is a WATCH 'area' (drill down to D1 / H4).
 SIGNAL_TFS = ('H1', 'H4', 'D1')
 LOW_TFS = ('H1', 'H4', 'D1')                            # pips are meaningful (trendline distance), Raja's 'low TFs'
-GRAN = {'M15': 'M15', 'H1': 'H1', 'H4': 'H4', 'D1': 'D', 'W1': 'W', 'MN': 'M'}   # OANDA granularity (M15: realign.py only)
+GRAN = {'M5': 'M5', 'M15': 'M15', 'H1': 'H1', 'H4': 'H4', 'D1': 'D', 'W1': 'W', 'MN': 'M'}   # OANDA granularity (M15: realign.py only)
 TF_HOURS = {'H1': 1, 'H4': 4, 'D1': 24, 'W1': 168}
 # Stops: distal + % of the zone height per TF (owner's rule, extended to the FX chain). H1 20 = one step looser than
 # H4 15 (an H1 zone is thin: the same wick noise is a bigger share of its height); owner to confirm.
