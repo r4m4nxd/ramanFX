@@ -2,6 +2,8 @@
 TradingView indicator RamanFX ZoneMap 3.27; engine: stock_scanner/zonemap.py), on the watchlist markets, H1 .. MN.
 
     reach     price came back to a ZoneMap zone for the first time (its first touch of the near edge)
+    near      "heading to": price is within one typical 1H candle of a fresh zone, a live trend line or the
+              all-time high / low and moved toward it the last 3 hours (it could get there within the hour)
     line      a ZoneMap trend line was broken (a whole candle beyond it)
     zone      a new ZoneMap zone was confirmed (and why: it removed an opposite zone / a trend line / made an
               all-time high or low)
@@ -31,7 +33,8 @@ STATE = os.path.join(C.OUT_DIR, 'zonemap_alerts.json')
 TFS = ('H1', 'H4', 'D1', 'W1', 'MN')
 RECENT = {'H1': 3, 'H4': 2, 'D1': 2, 'W1': 1, 'MN': 1}   # the event's candle is one of the newest closed ones
 ATH_TFS = ('D1', 'W1', 'MN')
-KINDS = ('reach', 'line', 'zone', 'ath')
+KINDS = ('reach', 'line', 'zone', 'ath', 'near')
+NEAR = 1.0                                            # 'heading to': within one typical 1H candle
 ZONE_NEW = 12                                         # a zone whose move is within the newest 12 candles
 KEEP_DAYS = 60
 TF_WORD = {'H1': '1H', 'H4': '4H', 'D1': 'daily', 'W1': 'weekly', 'MN': 'monthly'}
@@ -82,6 +85,70 @@ def events_of(sym: str, an, zm: Dict, nd: int) -> List[Dict]:
     return out
 
 
+def _hour_pace(zm: Dict) -> Optional[tuple]:
+    """(a typical 1H candle (ATR 14 of H1; H4 / 4 without H1 bars), the close now, the close 3 hours ago)."""
+    if 'H1' in zm and len(zm['H1'][0]) > 20:
+        b = zm['H1'][0]; k = 1
+    elif 'H4' in zm and len(zm['H4'][0]) > 20:
+        b = zm['H4'][0]; k = 4
+    else:
+        return None
+    tr = [max(b[i][2], b[i - 1][4]) - min(b[i][3], b[i - 1][4]) for i in range(len(b) - 14, len(b))]
+    back = 3 if k == 1 else 1
+    return sum(tr) / 14 / k, b[-1][4], b[-1 - back][4]
+
+
+def approaching(sym: str, an, zm: Dict, nd: int) -> List[Dict]:
+    """'Get ready' events: price within NEAR typical 1H candles of a fresh zone, a live trend line or the current
+    all-time high / low, AND moving toward it over the last 3 hours: it could get there within the hour."""
+    import zonemap as ZM
+    pace = _hour_pace(zm)
+    if not pace or pace[0] <= 0:
+        return []
+    h, now, before = pace
+    px = an.price
+    falling, rising = now < before, now > before
+    out = []
+    for tf in TFS:
+        if tf not in zm:
+            continue
+        b, res = zm[tf]
+        N = len(b)
+        if N < 40:
+            continue
+        lab = lambda i: b[i][0]                          # noqa: E731
+        for z in res['zones']:
+            if z['broken'] is not None or z['tested'] is not None:
+                continue                                 # fresh zones only: the first touch is the one that counts
+            dem = z['dir'] > 0
+            gap = (px - z['near']) if dem else (z['near'] - px)
+            if 0 < gap <= NEAR * h and (falling if dem else rising):
+                out.append({'kind': 'near', 'id': f"{sym}|{tf}|{z['dir']}|{lab(z['base'])}", 'sym': sym, 'tf': tf,
+                            'what': 'zone', 'side': 'demand' if dem else 'supply', 'near': _fmt(z['near'], nd),
+                            'far': _fmt(z['far'], nd), 'why': z['why'], 'gap': _fmt(gap, nd), 'hours': round(gap / h, 1),
+                            'made': lab(z['move']), 'base_n': z.get('base_n', 1), 'move_x': z.get('move_x', 0),
+                            'stay': z.get('stay', 0), 'bar': lab(N - 1)})
+        for L in res['lines']:
+            if L['end'] is not None:
+                continue
+            v = ZM.line_at(L, N)                         # the line's price on the next candle
+            up = L['sg'] == -1                           # an up line sits under price
+            gap = (px - v) if up else (v - px)
+            if 0 < gap <= NEAR * h and (falling if up else rising):
+                out.append({'kind': 'near', 'id': f"{sym}|{tf}|{L['sg']}|{lab(L['a'])}", 'sym': sym, 'tf': tf,
+                            'what': 'line', 'dir': 'up' if up else 'down', 'at': _fmt(v, nd), 'since': lab(L['a']),
+                            'gap': _fmt(gap, nd), 'hours': round(gap / h, 1), 'bar': lab(N - 1)})
+        if tf in ATH_TFS:
+            for k, x in (res.get('ath_run') or {}).items():
+                hi = int(k) > 0
+                gap = (x['p'] - px) if hi else (px - x['p'])
+                if 0 < gap <= NEAR * h and (rising if hi else falling):
+                    out.append({'kind': 'near', 'id': f"{sym}|{tf}|ath{k}|{lab(x['a'])}", 'sym': sym, 'tf': tf,
+                                'what': 'ath', 'hi': hi, 'level': _fmt(x['p'], nd), 'since': lab(x['a']),
+                                'gap': _fmt(gap, nd), 'hours': round(gap / h, 1), 'bar': lab(N - 1)})
+    return out
+
+
 def current(res: Dict) -> List[Dict]:
     """Every recent ZoneMap event of the watchlist markets (the scan's own analyses: no extra requests)."""
     import fxscan as X
@@ -91,10 +158,11 @@ def current(res: Dict) -> List[Dict]:
         if not (inst.get('wl') or inst.get('source') == 'ctrader'):
             continue
         try:
-            out += events_of(sym, an, X.zm_analysis(an), an.nd)
+            zm = X.zm_analysis(an)
+            out += events_of(sym, an, zm, an.nd) + approaching(sym, an, zm, an.nd)
         except Exception:  # noqa: BLE001
             continue
-    order = {'reach': 0, 'line': 1, 'ath': 2, 'zone': 3}
+    order = {'reach': 0, 'line': 1, 'ath': 2, 'near': 3, 'zone': 4}
     tfo = {tf: i for i, tf in enumerate(reversed(TFS))}
     return sorted(out, key=lambda x: (order[x['kind']], tfo[x['tf']], x['sym']))
 
@@ -180,6 +248,28 @@ def item_card(x: Dict) -> str:
             lines.append(f"● A wick went past {x['far']}: the zone is broken")
         else:
             lines.append(f"● {'Buyers' if dem else 'Sellers'} defend it; a wick past {x['far']} breaks it")
+    elif k == 'near':
+        mk = '🟡'
+        when = f"about {x['hours']} of a typical 1H candle away ({x['gap']})"
+        if x['what'] == 'zone':
+            dem = x['side'] == 'demand'
+            head = e(f"heading to the {tf} {x['side']} zone ") + SN.code(f"{x['near']} – {x['far']}")
+            lines = [f"● Get ready: {when}, price {'fell' if dem else 'rose'} the last 3 hours",
+                     f"● Fresh zone (made {_day(x['made'])}): the first touch would be here",
+                     f'● Why it is a zone: {_recipe(x)}']
+            why = _why(x)
+            if why:
+                lines.append(f'● It qualifies: it {why}')
+        elif x['what'] == 'line':
+            up = x['dir'] == 'up'
+            head = e(f"heading to the {tf} {x['dir']}trend line at ") + SN.code(x['at'])
+            lines = [f"● Get ready: {when}, price {'fell' if up else 'rose'} the last 3 hours",
+                     f"● The line from {_day(x['since'])} still stands; a whole candle {'below' if up else 'above'} it breaks it"]
+        else:
+            hi = x['hi']
+            head = e(f"heading to the {tf} all-time {'high' if hi else 'low'} ") + SN.code(x['level'])
+            lines = [f"● Get ready: {when}, price {'rose' if hi else 'fell'} the last 3 hours",
+                     f"● Breaking it makes a new all-time {'high' if hi else 'low'} (from {_day(x['since'])})"]
     elif k == 'line':
         up = x['dir'] == 'up'
         mk = '📉' if up else '📈'

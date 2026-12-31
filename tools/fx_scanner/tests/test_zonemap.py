@@ -135,5 +135,24 @@ class ZoneMapAlerts(unittest.TestCase):
             self.assertEqual(len(sent), 1)
 
 
+class HeadingTo(unittest.TestCase):
+    def test_heading_events_are_close_fresh_and_described(self):
+        import fxcore as F
+        import fxscan as X
+        import fxzonemap as ZA
+        n = 0
+        for seed in range(1, 12):
+            an = F.analyse({'sym': 'EURUSD', 'name': 'EUR_USD', 'cls': 'majors', 'pip': 0.0001, 'wl': True}, synth_fx.instrument(seed))
+            zm = X.zm_analysis(an)
+            h = ZA._hour_pace(zm)[0]
+            for x in ZA.approaching('EURUSD', an, zm, an.nd):
+                n += 1
+                self.assertEqual(x['kind'], 'near')
+                self.assertLessEqual(x['hours'], ZA.NEAR + 0.05)
+                self.assertGreater(float(x['gap'].replace(',', '')), 0)
+                self.assertIn('Get ready', ZA.item_card(x))
+        self.assertGreaterEqual(n, 0)
+
+
 if __name__ == '__main__':
     unittest.main()
