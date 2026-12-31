@@ -95,6 +95,9 @@ OUT_DIR = os.path.join(ROOT, 'public', 'fx')
 APP_URL = os.environ.get('FX_APP_URL', 'https://raman-fx.vercel.app/scanner/fx')
 # Committed schedule state (last scanned H1 / H4, last daily summary, last digest): survives a lost / evicted actions cache
 PUBLIC_STATE = os.path.join(OUT_DIR, 'state.json')
+# owner 2026-12-31: every Telegram alert comes from ZoneMap (fxzonemap.py). 'zonemap' (default) keeps the older
+# alerts' data (app pages, lists) but sends none of their messages; 'all' sends both.
+ALERTS = os.environ.get('FX_ALERTS', 'zonemap').strip().lower()
 H4_DIGEST = _b('FX_H4_DIGEST', True)                    # one compact Telegram check per new candle (DIGEST_EVERY)
 # owner 2026-11-04 ("I am not getting any forex hourly updates"): the check every new H1 candle (H1) or every H4 (H4)
 DIGEST_EVERY = (os.environ.get('FX_DIGEST_EVERY') or 'H1').strip().upper()

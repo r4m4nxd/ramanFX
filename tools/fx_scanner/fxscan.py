@@ -1094,7 +1094,7 @@ def crypto_main(a) -> int:
         print('wrote', os.path.join(C.OUT_DIR, 'latest.json'), '(crypto merged)')
     muted, quiet = P.muted_set(prefs), P.in_quiet(prefs)
     hush = lambda ms, loud=False: [N.SN.silenced(m, quiet and not loud) for m in ms]  # noqa: E731
-    msgs = [] if bootstrap else hush(N.alert_messages({**ev, 'h4': h4, 'h1': ch1}, muted), N.urgent(ev, muted))
+    msgs = [] if bootstrap or C.ALERTS == 'zonemap' else hush(N.alert_messages({**ev, 'h4': h4, 'h1': ch1}, muted), N.urgent(ev, muted))
     fired_before = dict(state.get('fired_alerts') or {})
     fired = [] if a.only else P.evaluate(prefs, alert_inputs(res), fired_before)
     for f in fired:
@@ -1113,9 +1113,12 @@ def crypto_main(a) -> int:
     elif notify and telegram_configured():
         for f in fired:
             P.alert_fired(f['alert']['id'], log=print)
-    if notify and ok and not a.only and not bootstrap:
+    if notify and ok and not a.only and not bootstrap and C.ALERTS != 'zonemap':
         per_sym = alert_inputs(res)
         to_guests(prefs, lambda g, fo: guest_messages(g, ev, h4, ch1, None, per_sym, new_state['fired_alerts'], fo), 'crypto scan')
+    if not a.only:
+        import fxzonemap as ZA                           # ZoneMap alerts for the crypto watchlist (weekends included)
+        ZA.run(res, prefs, N.send, notify=notify, write=not a.no_write)
     for k in ('last_h1', 'last_h4', 'summary_d1', 'digest_h4'):
         if k in state:
             new_state[k] = state[k]
@@ -1287,7 +1290,10 @@ def main(argv=None) -> int:
     hush = lambda ms, loud=False: [N.SN.silenced(m, quiet and not loud) for m in ms]  # noqa: E731
     fired_before = dict(state.get('fired_alerts') or {})
     fired = [] if a.only else P.evaluate(prefs, alert_inputs(res), fired_before)
-    if bootstrap:
+    old_alerts = C.ALERTS != 'zonemap'                   # owner 2026-12-31: all alerts from ZoneMap (fxzonemap.py)
+    if not old_alerts:
+        pass
+    elif bootstrap:
         msgs += hush([f"<b>Forex scanner</b> · now running\n"
                       + N.SN.block([f"● Watching {len(uni)} markets · {N.SN._n(pub['counts']['BUY'], 'buy signal', 'buy signals')}, "
                                     f"{N.SN._n(pub['counts']['SELL'], 'sell signal', 'sell signals')} right now",
@@ -1304,7 +1310,7 @@ def main(argv=None) -> int:
     new_state['fired_alerts'] = {k: v for k, v in fired_before.items() if v >= month}
     summary = a.summary or (not a.only and (bootstrap or (d1 and d1 != state.get('summary_d1'))))
     if summary:
-        if N.has_setups(pub) or a.summary:                 # owner 2026-12-17: no 'No trades today' message
+        if old_alerts and (N.has_setups(pub) or a.summary):   # owner 2026-12-17: no 'No trades today' message
             msgs += hush(N.summary_messages(pub))
         new_state['summary_d1'] = d1
     # hourly scans inside the same H4 bar: the instant alert only (above, [] when nothing is new); the digest once
@@ -1317,7 +1323,7 @@ def main(argv=None) -> int:
     if digest:
         # the daily summary already is this candle's overview; owner 2026-12-17: the check is sent only when this
         # run found something new (never 'No new trades' / 'nothing new')
-        if not summary and not bootstrap and N.has_new(ev):
+        if old_alerts and not summary and not bootstrap and N.has_new(ev):
             msgs += hush([N.digest_message(pub, ev, hourly=every_h1)])
         new_state['digest_h4'] = dkey
     if guest_digest:
@@ -1334,21 +1340,22 @@ def main(argv=None) -> int:
     elif notify and telegram_configured():
         for f in fired:
             P.alert_fired(f['alert']['id'], log=print)
-    if notify and ok and not a.only:
+    if notify and ok and not a.only and old_alerts:
         per_sym = alert_inputs(res)
         to_guests(prefs, lambda g, fo: guest_messages(g, ev, h4, h1, pub, per_sym, new_state['fired_alerts'], fo, bootstrap,
                                                       bool(summary), guest_digest, bool(h1)), 'FX scan')
     if not a.only:                                       # Raja arrival / realignment alerts (own state, own day cap)
-        FA.run(res, prefs, N.send, notify=notify, write=not a.no_write)
+        quiet_old = notify and old_alerts                # their data / state still update, their messages only with FX_ALERTS=all
+        FA.run(res, prefs, N.send, notify=quiet_old, write=not a.no_write)
         import fxtrend as FT                             # FX 2: daily / weekly direction change (Raja L3)
-        FT.run(res, prefs, N.send, notify=notify, write=not a.no_write)
+        FT.run(res, prefs, N.send, notify=quiet_old, write=not a.no_write)
         if not a.no_write:
             import fxbias as FB                          # seasonality of every scanned symbol (public/fx/season.json)
             FB.write_season(res.get('analyses') or {})
         import fxfresh as FR                             # new areas after a big move (FTMO list), H1 .. MN
-        FR.run(res, prefs, N.send, notify=notify, write=not a.no_write)
+        FR.run(res, prefs, N.send, notify=quiet_old, write=not a.no_write)
         import fxradar as RD                             # RamanFX Radar: every market between its two areas + the results log
-        RD.run(shards, prefs, N.send, notify=notify, write=not a.no_write)
+        RD.run(shards, prefs, N.send, notify=quiet_old, write=not a.no_write)
         import fxzonemap as ZA                           # ZoneMap alerts: zone reached, trend line / all-time high-low broken, new zone
         ZA.run(res, prefs, N.send, notify=notify, write=not a.no_write)
     if a.only:

@@ -30,6 +30,11 @@ rule. **ZoneMap alerts** (`fxzonemap.py`, after every scan, watchlist markets, H
 hours honoured): price reached a zone for the first time, a trend line broken, a new zone (and why), an all-time high /
 low line broken (D1 / W1 / MN). Each event once, only on the newest candles; state `public/fx/zonemap_alerts.json`;
 the first run only seeds it. Tests: `tests/test_zonemap.py`.
+**All FX alerts come from ZoneMap** (owner 2026-12-31, `FX_ALERTS=zonemap`, the default): the older alerts (hourly area
+alerts, the H4 digest / daily summary, arrival / realign, trend change, new areas, Radar, guest copies) still compute
+their data for the app but send no Telegram message; `FX_ALERTS=all` sends them again. User price alerts (`/alert`)
+are unchanged. ZoneMap alerts also include **heading to**: price within one typical 1H candle of a fresh zone, a live
+trend line or the all-time high / low, moving toward it the last 3 hours.
 
 ## Setup (once)
 
