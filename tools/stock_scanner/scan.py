@@ -1140,6 +1140,8 @@ def run(universe: List[Dict], get_bars, get_cf, get_earnings, holdings: List[Dic
     held = {str(h.get('symbol', '')).upper(): h for h in holdings}
     watch = set(watchlist or [])
     walerts: List[Dict] = []
+    zmev: List[Dict] = []
+    import stock_zonemap as SZ
     syms = {u['symbol'] for u in universe} | set(held) | watch
     info = {u['symbol']: u for u in universe}
     sigs, exits, errors, notes = [], [], [], []
@@ -1188,12 +1190,14 @@ def run(universe: List[Dict], get_bars, get_cf, get_earnings, holdings: List[Dic
         if (meta or {}).get('feed') == 'iex':
             iex.add(sym)
         u0 = info.get(sym)
-        an = analyse(bars, DATA.closed_htf(bars, 'W1'), DATA.closed_htf(bars, 'MN'))
+        w1b, mnb = DATA.closed_htf(bars, 'W1'), DATA.closed_htf(bars, 'MN')
+        an = analyse(bars, w1b, mnb)
         an.index = rfx
         if arrivals is not None and sym in info:
             arrivals.add(sym, an, wl=sym in watch)
         if sym in watch:
             walerts.extend(watch_alerts(sym, an, bars[-1]))
+            zmev.extend(SZ.events(sym, bars, w1b, mnb, (info.get(sym) or {}).get('name', '')))   # ZoneMap alerts (D1 .. 12M)
         u = info.get(sym, {'symbol': sym, 'name': sym, 'sector': '', 'cik': ''})
         found, dr = [], None
         if sym in info:
@@ -1267,7 +1271,7 @@ def run(universe: List[Dict], get_bars, get_cf, get_earnings, holdings: List[Dic
     return {'date': last_date, 'session': session, 'blocked': blocked, 'closest': closest, 'generated_at': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
             'universe': len(universe), 'scanned': len(syms) - len(errors), 'errors': errors, 'notes': notes, 'signals': sigs, 'exits': exits,
             'feed_iex': bool(iex), 'iex_count': len(iex), 'data_warning': data_warning,
-            'bars': chart_bars, 'details': details, 'index': index_rows, 'regime': regime, 'rfx_index': rfx, 'watch_alerts': walerts + index_alert(rfx) if watch else [],
+            'bars': chart_bars, 'details': details, 'index': index_rows, 'regime': regime, 'rfx_index': rfx, 'watch_alerts': walerts + index_alert(rfx) if watch else [], 'zm_events': zmev,
             'strong_in_demand': sorted(strong_in, key=lambda r: (-r['score'], r['symbol'])),
             'zone_lists': zl,
             **universe_meta(universe + uncovered, uncovered, feeds)}
@@ -1641,8 +1645,11 @@ def main(argv=None) -> int:
         if prefs is not None:
             log(f"prefs applied: {len(muted)} muted now, quiet hours {'ON (non-urgent messages silent)' if quiet else 'off'}")
         loud = any(s['kind'] == 'BUY' and s.get('symbol') not in muted for s in res.get('signals') or [])
-        msgs = [notify.silenced(m, quiet and not loud) for m in notify.build_messages(res, top=a.top, muted=muted)]
-        if not notify.has_ideas(res, muted):               # owner 2026-12-17: no 'No new trade ideas' message
+        zonemap_only = os.environ.get('STOCK_ALERTS', 'zonemap').strip().lower() == 'zonemap'   # owner 2026-12-31
+        msgs = [] if zonemap_only else [notify.silenced(m, quiet and not loud) for m in notify.build_messages(res, top=a.top, muted=muted)]
+        if zonemap_only:
+            log('older stock alerts off (STOCK_ALERTS=zonemap): ZoneMap alerts only')
+        elif not notify.has_ideas(res, muted):             # owner 2026-12-17: no 'No new trade ideas' message
             log('nothing to report today: the daily message is not sent')
             msgs = []
         fired_path = os.path.join(DATA.CACHE, 'prefs_fired.json')
@@ -1666,7 +1673,10 @@ def main(argv=None) -> int:
             os.makedirs(DATA.CACHE, exist_ok=True)
             with open(fired_path, 'w') as fh:
                 json.dump(fired_before, fh)
-        if not a.no_notify and not a.tickers:            # the bot's guests (guests.py): after the owner, never instead
+        if not a.tickers and not a.ondemand:             # ZoneMap alerts: the watchlist, D1 .. 12M (stock_zonemap.py)
+            import stock_zonemap as SZ
+            SZ.run(res.get('zm_events') or [], prefs, notify.send, DATA.CACHE, notify=not a.no_notify, write=not a.no_write, log=log)
+        if not a.no_notify and not a.tickers and not zonemap_only:   # the bot's guests (guests.py): after the owner, never instead
             import guests as G
             per_sym, fired_out = alert_inputs(res), []
             G.broadcast(lambda g: guest_messages(g, res, a.top, per_sym, fired_before, fired_out, notify), prefs, log=log, what='stock scan')
@@ -1683,7 +1693,8 @@ def main(argv=None) -> int:
         try:
             if not a.offline:
                 arrivals.intraday(lambda syms: DATA.alpaca_intraday(syms, log=log), us_eastern, log=log)
-            arrivals.finish(prefs, notify.send, notify=not a.no_notify, write=not a.no_write, log=log)
+            arrivals.finish(prefs, notify.send, notify=not a.no_notify and os.environ.get('STOCK_ALERTS', 'zonemap').strip().lower() != 'zonemap',
+                            write=not a.no_write, log=log)
         except Exception as e:  # noqa: BLE001
             log(f'arrivals failed: {type(e).__name__}: {str(e)[:120]}')
     tp = phase('notify', tp)

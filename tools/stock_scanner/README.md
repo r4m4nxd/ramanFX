@@ -413,3 +413,14 @@ out-of-sample CI is above zero with 30+ trades.
   iShares are unofficial or rate-limited sources; a ticker without data is skipped and counted.
 - Interlisted TSX names are scanned on their US listing: every level is labelled "US listing · USD", the primary
   chart link is the NYSE / Nasdaq chart and "TSX chart (CAD)" is a secondary link (its zones differ). TSX-only names need the (paid, off) TSX feed.
+
+## ZoneMap alerts (2026-12-31)
+
+**All stock alerts come from ZoneMap** (`STOCK_ALERTS=zonemap`, the default; `all` sends the older ones too):
+`stock_zonemap.py` runs the ZoneMap engine (`zonemap.py`, = the TradingView indicator RamanFX ZoneMap 3.27) on the
+watchlist stocks, on the **daily, weekly, monthly, 3-month, 6-month and 12-month** charts only (3M / 6M / 12M built from
+the monthly; Alpaca history starts in 2016, so the 6M / 12M charts are short), once per daily scan: price reached a
+fresh zone, heading to a zone / trend line / all-time high or low (within one typical daily candle, moving toward it the
+last 3 days), a trend line broken, a new zone (and why), an all-time high / low broken. Cards and wording are shared with
+the FX alerts (`zmalerts.py`). State `.cache/zonemap_alerts.json`; the first run only seeds it. The older daily message,
+arrival alerts and guest copies keep their data but send nothing. User price alerts (`/alert`) are unchanged.
