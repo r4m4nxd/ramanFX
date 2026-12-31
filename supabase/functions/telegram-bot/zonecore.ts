@@ -11,6 +11,7 @@
 // 1 = the newest CLOSED bar, larger = older. Pure: no Deno, no network.
 
 import { detectOwner } from './ownercore.ts';
+import { zonesZoneMap } from './zonemap.ts';
 
 export interface ZBar { d: string; o: number; h: number; l: number; c: number }
 export interface ZParams {
@@ -25,8 +26,9 @@ export const FX_PARAMS: ZParams = { ...RAJA, base_strict: true, emo_touch: true 
 /** The owner's rules (ownercore.ts): what the bot's charts draw. */
 export const OWNER_FX: ZParams = { ...FX_PARAMS, owner: true };
 export const OWNER_STOCK: ZParams = { ...RAJA, owner: true };
-/** Which rule the bot's charts draw: the owner's (default) or the older scanners' rule (kept for its own tests). */
-export const RULE = { owner: true };
+/** Which rule the bot's charts draw: the owner's (default) or the older scanners' rule (kept for its own tests); with
+ *  owner on, zonemap picks the ZoneMap engine (zonemap.ts, = the TradingView ZoneMap 3.27) over the 2026-12 owner rule. */
+export const RULE = { owner: true, zonemap: true };
 const MIN_ROW_BARS: Record<string, number> = { '3M': 21, '6M': 16 };   // zones.MIN_ROW_BARS (default 40)
 
 export class Series {
@@ -130,7 +132,7 @@ export function tests(S: Series, z: Zone, p: ZParams = RAJA): { n: number; inTou
 /** eval_row()'s gate: enough bars (40; 3M 21) and a positive ATR, else the row has no zones. */
 export const rowOk = (S: Series) => S.n >= (MIN_ROW_BARS[S.tf] ?? 40) && S.atr(1) > 0;
 /** Every zone of a series by the params' rule: the owner's (p.owner) or the older detector. */
-export const zonesIn = (S: Series, p: ZParams): Zone[] => (p.owner ? detectOwner(S) : detect(S, p));
+export const zonesIn = (S: Series, p: ZParams): Zone[] => (p.owner ? (RULE.zonemap ? zonesZoneMap(S) : detectOwner(S)) : detect(S, p));
 export const rowZones = (S: Series, p: ZParams) => (rowOk(S) ? zonesIn(S, p) : []);
 
 // ---- periods ------------------------------------------------------------------------------------------------------

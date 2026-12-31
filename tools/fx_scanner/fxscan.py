@@ -228,6 +228,61 @@ MT5_LOWER = {'MN': 'W1', 'W1': 'D1', 'D1': 'H4', 'H4': 'H1'}
 MT5_PER_SIDE = 4
 
 
+ZONE_RULE = os.environ.get('FX_ZONE_RULE', 'zonemap')    # 'zonemap' (ZoneMap 3.27) | 'owner' (the 2026-12 owner rule)
+ZM_BROKEN_LINES = 2       # broken ZoneMap trend lines kept per timeframe and direction (newest)
+
+
+def zm_bars(S) -> List[list]:
+    """The closed candles of a zones.Series, oldest first, as ZoneMap reads them: [label, o, h, l, c]."""
+    return [[S.T[i], S.O[i], S.H[i], S.L[i], S.C[i]] for i in range(S.n - 1, 0, -1)]
+
+
+def zm_analysis(an: F.FxAnalysis) -> Dict[str, Tuple[List[list], Dict]]:
+    """ZoneMap zones / lines / all-time high-low lines per timeframe (computed once per instrument and scan)."""
+    got = getattr(an, '_zm', None)
+    if got is not None:
+        return got
+    import zonemap as ZM
+    got = {}
+    for tf in MT5_TFS:
+        r = an.rows.get(tf)
+        if r is None or not r.ok or r.S.n < 40:
+            continue
+        b = zm_bars(r.S)
+        got[tf] = (b, ZM.analyse(b, tf))
+    an._zm = got
+    return got
+
+
+def zonemap_view(an: F.FxAnalysis) -> Dict:
+    """mt5_view with the ZoneMap engine (same format, so BotView MT5 / TradingView and the Telegram charts of the
+    scan's data read it unchanged): the nearest standing zones each side of price per timeframe (`arr` = opposite
+    zones its move removed, `strong` = 1: every ZoneMap zone passed the confluence rule), the live trend lines and
+    the newest broken ones (x = 1, xt = the candle fully past it)."""
+    import zonemap as ZM
+    nd, px = an.nd, an.price
+    zs, ls = [], []
+    for tf, (b, res) in zm_analysis(an).items():
+        N = len(b)
+        live = [z for z in res['zones'] if z['broken'] is None and (z['far'] < px if z['dir'] > 0 else z['far'] > px)]
+        for d in (1, -1):
+            for z in sorted((z for z in live if z['dir'] == d), key=lambda z: abs(px - z['near']))[:MT5_PER_SIDE]:
+                zs.append({'tf': tf, 'side': F.SIDE[d], 'proximal': round(z['near'], nd), 'distal': round(z['far'], nd),
+                           'base_start': b[z['base']][0], 'touches': int(z['tested'] is not None), 'arr': z['opp_n'],
+                           'strong': 1, 'why': z['why'], 'gap': abs(px - z['near'])})
+        for sg in (1, -1):
+            mine = [L for L in res['lines'] if L['sg'] == sg]
+            brk = [L for L in mine if L['broken']][-ZM_BROKEN_LINES:]
+            for L in brk + [L for L in mine if L['end'] is None]:
+                rec = {'tf': tf, 'dir': -sg, 'p': round(ZM.line_at(L, N - 1), nd), 's': round(L['slope'], nd + 3),
+                       'n': N - 1 - L['a'], 't': b[-1][0]}
+                if L['broken']:
+                    rec.update(x=1, xt=b[L['end']][0])
+                ls.append(rec)
+    zs.sort(key=lambda z: z.pop('gap'))
+    return {'zones': zs, 'lines': ls, 'fb': [], 'rule': 'zonemap'}
+
+
 def _arrival_n(S, tf: str, zones, z) -> int:
     """Opposite zones removed when the zone is an ARRIVAL by the line-chart rule (linechart.arrival), else 0."""
     import linechart as LC
@@ -290,7 +345,7 @@ def mt5_view(an: F.FxAnalysis) -> Dict:
 def _mt5_safe(an: F.FxAnalysis) -> Optional[Dict]:
     """mt5_view, never failing the scan (None -> the indicator file falls back to the scan's older zones / lines)."""
     try:
-        return mt5_view(an)
+        return zonemap_view(an) if ZONE_RULE == 'zonemap' else mt5_view(an)
     except Exception as e:  # noqa: BLE001
         print(f"BotView view: {an.inst.get('sym') or an.inst.get('name')} skipped ({type(e).__name__}: {str(e)[:80]})")
         return None
@@ -1294,6 +1349,8 @@ def main(argv=None) -> int:
         FR.run(res, prefs, N.send, notify=notify, write=not a.no_write)
         import fxradar as RD                             # RamanFX Radar: every market between its two areas + the results log
         RD.run(shards, prefs, N.send, notify=notify, write=not a.no_write)
+        import fxzonemap as ZA                           # ZoneMap alerts: zone reached, trend line / all-time high-low broken, new zone
+        ZA.run(res, prefs, N.send, notify=notify, write=not a.no_write)
     if a.only:
         new_state['last_h4'] = state.get('last_h4')        # a partial run never marks the H1 / H4 bar as scanned
         new_state['last_h1'] = state.get('last_h1')

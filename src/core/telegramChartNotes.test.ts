@@ -20,14 +20,14 @@ const babaCtx = (): Ctx => {
 };
 
 /** Business days from 2024-11-04: a clear downtrend 200 -> 100 with 25-day swings (lower highs, lower lows). */
-function downtrend(n = 500, from = 200, to = 100, period = 25): Bar[] {
+function downtrend(n = 500, from = 200, to = 100, period = 25, amp = 0.06): Bar[] {
   const out: Bar[] = [];
   const t = new Date('2024-11-04T00:00:00Z');
   let prev = from;
   for (let i = 0; i < n; i++) {
     while (t.getUTCDay() === 0 || t.getUTCDay() === 6) t.setUTCDate(t.getUTCDate() + 1);
     const base = from + (to - from) * i / (n - 1);
-    const c = base * (1 + 0.06 * Math.sin(i * 2 * Math.PI / period));
+    const c = base * (1 + amp * Math.sin(i * 2 * Math.PI / period));
     const o = prev, h = Math.max(o, c) * 1.006, l = Math.min(o, c) * 0.994;
     out.push({ t: t.toISOString().slice(0, 10), o, h, l, c });
     prev = c;
@@ -35,6 +35,8 @@ function downtrend(n = 500, from = 200, to = 100, period = 25): Bar[] {
   }
   return out;
 }
+
+const AMP = 0.15;   // ZoneMap draws weekly lines on swings of 3+ average candles
 
 describe('trendlines on the chart: duplicates', () => {
   const line = (dir: number, pts: [number, number][], htf = false): ChartTl => ({ tf: htf ? 'W1' : 'D1', htf, dir, touches: 2, crossed: false, pts, anchors: pts, kind: 'trend' });
@@ -57,16 +59,18 @@ describe('trendlines on the chart: duplicates', () => {
 });
 
 describe('trendlines on the chart: synthetic W1 downtrend', () => {
-  it('a gold W1 down line on the D1 panel (straight: 2 points) and the W1 down line on the W1 panel', () => {
-    const d = downtrend(500, 200, 100, 90);   // a live W1 down line off the D1 one (the D1 line here is broken)
+  it('the W1 down line on the W1 panel, and on the D1 panel (gold, straight: 2 points, or merged with the same D1 line)', () => {
+    const d = downtrend(500, 200, 100, 90, AMP);   // a live W1 down line off the D1 one (ZoneMap: weekly swings of 3+ average candles)
     const bars = { D1: d, W1: aggregate(d, weekKey), MN: aggregate(d, monthKey), '3M': aggregate(d, quarterKey) };
     const price = d[d.length - 1].c;
     const panels = buildPanels(['MN', 'W1', 'D1'], bars, [], price, 2, null, 'quad', t => t,
       { forming: { D1: false, W1: false, MN: false, '3M': false }, htf: { D1: 'W1', W1: 'MN', MN: '3M' } });
     const d1 = panels.find(p => p.tf === 'D1')!, w1 = panels.find(p => p.tf === 'W1')!;
+    // ZoneMap: the W1 line is drawn gold on the D1 panel, or merged into the identical D1 line (sameLine dedup)
     const gold = (d1.tls ?? []).filter(t => t.htf && t.tf === 'W1' && t.dir < 0);
-    expect(gold.length).toBe(1);
-    expect(gold[0].pts).toHaveLength(2);
+    expect(gold.length + (d1.tls ?? []).filter(t => !t.htf && t.dir < 0).length).toBeGreaterThanOrEqual(1);
+    expect(gold.length).toBeLessThanOrEqual(1);
+    for (const g of gold) expect(g.pts).toHaveLength(2);
     expect((w1.tls ?? []).some(t => !t.htf && t.dir < 0)).toBe(true);
     expect((d1.tls ?? []).some(t => t.htf && t.dir > 0)).toBe(false);   // lower lows: no real-valley up line
     for (const p of panels) for (const t of p.tls ?? []) for (const [, y] of t.pts) expect(Number.isFinite(y)).toBe(true);
@@ -194,7 +198,7 @@ describe('verdict', () => {
   it('BABA chart model carries the verdict', async () => {
     const m = (await chartData('BABA', 'Q', babaCtx()))!.model;
     // the image's compact line: no zone prices (the panel headers have them), no '(trend line)'
-    expect(m.verdict).toMatch(/^Price 3\.\d% above W1 demand, inside 3M demand · D1 momentum down/);   // the owner's line: the top -> the one lower peak so far
+    expect(m.verdict).toMatch(/^Price 3\.\d% above W1 demand, inside 3M demand · D1 downtrend/);   // ZoneMap: a real D1 down line   // the owner's line: the top -> the one lower peak so far
     expect(m.verdict.length).toBeLessThanOrEqual(VERDICT_MAX);
     expect(textW(m.verdict, 24)).toBeLessThanOrEqual(1280 - 32);   // one line
   });

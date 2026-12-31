@@ -61,12 +61,13 @@
 //   phantom) holds > max_base + 4 bars; a leg-out with < 10 older closed bars has no line; HTF readings need >= 10
 //   closed HTF bars, LTF ones >= 20. Every sort is stable (ties keep detect order: older departure first).
 // Pure (no Deno, no network).
-import { Series, zonesIn, type Zone, type ZBar, type ZParams } from './zonecore.ts';
+import { RULE, Series, zonesIn, type Zone, type ZBar, type ZParams } from './zonecore.ts';
 import { zvAt, zvLines, zvPivots, ZV, type ZvLine } from './zvTrend.ts';
 import { lcLines } from './ownercore.ts';
+import { linesZoneMap } from './zonemap.ts';
 
 /** The trend lines by the params' rule: the owner's line-chart lines (p.owner) or zvLines. */
-const linesIn = (S: Series, p: ZParams) => (p.owner ? lcLines(S) : zvLines(S));
+const linesIn = (S: Series, p: ZParams) => (p.owner ? (RULE.zonemap ? linesZoneMap(S) : lcLines(S)) : zvLines(S));
 
 /** Confirmation TF per TF (owner: H4 -> 15m, D1 -> 1H, W1 -> H4, MN -> D1, 3M -> W1; H1 -> 15m). */
 export const CONFIRM_TF: Record<string, string> = { H1: 'M15', H4: 'M15', D1: 'H1', W1: 'H4', MN: 'D1', '3M': 'W1' };

@@ -19,6 +19,7 @@
 // (MQL index semantics). Pure.
 import { RULE, Series, type ZBar } from './zonecore.ts';
 import { lcLines } from './ownercore.ts';
+import { linesZoneMap } from './zonemap.ts';
 
 // The trend-line rule's tunable parameters, in ONE place (the owner trains them later; keep the ports in step:
 // zvtrend.py ZV, RFX_ZoneCore.mqh RX_* / ZoneVision Inp*, the Pine RX_* constants). swing / lookback / tlHistory =
@@ -259,7 +260,7 @@ const closedOf = (s: TlSeries) => (s.forming ? s.bars.slice(0, -1) : s.bars);
 export function seriesLines(s: TlSeries, price: number) {
   const closed = closedOf(s);
   const S = new Series(toZ(closed), price, s.tf);
-  const out = { S, r: RULE.owner ? lcLines(S) : zvLines(S), nClosed: closed.length };
+  const out = { S, r: RULE.owner ? (RULE.zonemap ? linesZoneMap(S) : lcLines(S)) : zvLines(S), nClosed: closed.length };
   return out;
 }
 

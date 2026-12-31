@@ -5,7 +5,14 @@ body, so the function never needs the bot token. Source: `index.ts` (HTTP, auth,
 pure), `prefs.ts` (alerts / mutes / quiet hours / watchlist), `chart.ts`, `ask.ts`, `news.ts`, `headlines.ts`. Deployed through
 `tools/telegram_bot/deploy_entry.ts` (imports this folder at one pinned commit). Setup: `.github/workflows/telegram-webhook.yml`.
 
-**Charts draw the owner's rules** (`ownercore.ts`, a port of `tools/stock_scanner/ownerzones.py` + `linechart.py`, the
+**Charts draw ZoneMap** (`zonemap.ts`, a line-for-line port of `tools/stock_scanner/zonemap.py` = the TradingView
+indicator RamanFX ZoneMap 3.27; parity: `src/core/telegramZoneMapParity.test.ts` on
+`tools/telegram_bot/parity/zonemap_fixtures.json`, rebuilt by `make_zonemap_fixtures.py`): zones = the base before an
+explosive move that removed an opposite zone / a trend line / made an all-time high or low, broken by a wick; trend
+lines = real pivot to real pivot (Kevin's recipe), broken by a whole candle beyond. `zonecore.RULE.zonemap = false`
+falls back to the 2026-12 owner rule below.
+
+The older owner rule: (`ownercore.ts`, a port of `tools/stock_scanner/ownerzones.py` + `linechart.py`, the
 rules BotView draws; parity: `src/core/telegramOwnerParity.test.ts`): zones = the whole pause before the move, broken by
 a wick; trend lines = two real pivots read off the closes, kept until a candle closes beyond. Live charts compute them
 on the live candles; a chart of the scan's data draws what the FX scan published for the BotViews (`mt5.zones`,

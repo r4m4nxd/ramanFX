@@ -21,6 +21,16 @@ messages): a possible later upgrade, not implemented.
 
 Standard library only (Python 3.10+).
 
+## ZoneMap (2026-12-31)
+
+The BotViews (MT5 / TradingView) and the Telegram charts of the scan's data draw **ZoneMap** zones and trend lines
+(`tools/stock_scanner/zonemap.py`, the same rules as the TradingView indicator RamanFX ZoneMap 3.27): `fxscan.zonemap_view`
+fills the instrument's `mt5` view in the same format as before. `FX_ZONE_RULE=owner` switches back to the 2026-12 owner
+rule. **ZoneMap alerts** (`fxzonemap.py`, after every scan, watchlist markets, H1 .. MN, owner only, mutes and quiet
+hours honoured): price reached a zone for the first time, a trend line broken, a new zone (and why), an all-time high /
+low line broken (D1 / W1 / MN). Each event once, only on the newest candles; state `public/fx/zonemap_alerts.json`;
+the first run only seeds it. Tests: `tests/test_zonemap.py`.
+
 ## Setup (once)
 
 1. **OANDA demo account** (free; OANDA Canada works): oanda.com → *Open demo account* → log in → *My Account* →
