@@ -365,7 +365,7 @@ def pick_zones(b, segs, act):
         e3 = max(b[m][2] for m in range(i, min(n, i + 3))) if d == 1 else min(b[m][3] for m in range(i, min(n, i + 3)))
         z['mvr'] = (e3 - px) * d / hz if hz > 0 else 0
         z['stay'] = next((m - i for m in range(i + 1, min(n, i + 11)) if (b[m][3] <= px if d == 1 else b[m][2] >= px)), 10)
-        z['leg'] = abs(ext - px) / A[i - 1]
+        z['leg'] = abs(ext - px) / A[i - 1] if A[i - 1] > 0 else 0.0    # flat candles (no range): no move
         z['e'] = e
     # opposite zones removed in the move window: those that had kept price away OPP_STAY candles
     out = []

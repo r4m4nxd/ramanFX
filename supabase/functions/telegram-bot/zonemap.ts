@@ -354,7 +354,7 @@ export function pickZones(b: ZmBar[], segs: RunLine[]): Cand[] {
     z.mvr = hz > 0 ? (e3 - px) * d / hz : 0;
     z.stay = 10;
     for (let m = i + 1; m < Math.min(n, i + 11); m++) if (d === 1 ? b[m][3] <= px : b[m][2] >= px) { z.stay = m - i; break; }
-    z.leg = Math.abs(ext - px) / A[i - 1];
+    z.leg = A[i - 1] > 0 ? Math.abs(ext - px) / A[i - 1] : 0;   // flat candles (no range): no move
     z.e = e;
   }
   const out: Cand[] = [];
