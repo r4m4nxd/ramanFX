@@ -5,7 +5,7 @@ import type { Series, Zone } from './zonecore.ts';
 import type { ZvLine, ZvResult } from './zvTrend.ts';
 
 export type ZmBar = [string, number, number, number, number];   // label, open, high, low, close
-export interface ZmZone { dir: number; far: number; near: number; base: number; move: number; broken: number | null; tested: number | null; opp_n: number; why: string[] }
+export interface ZmZone { dir: number; far: number; near: number; base: number; move: number; broken: number | null; tested: number | null; opp_n: number; base_n: number; move_x: number; stay: number; why: string[] }
 export interface ZmLine { sg: number; a: number; pa: number; b: number; pb: number; slope: number; start: number; end: number | null; broken: boolean }
 export interface ZmAth { k: number; a: number; b: number | null; p: number }
 export interface ZmResult { zones: ZmZone[]; lines: ZmLine[]; ath: ZmAth[]; ath_run: Record<string, ZmAth> }
@@ -425,7 +425,7 @@ export function analyse(b: ZmBar[], tf = '', athStart = 0): ZmResult {
     const d = z.dir, near = z.xp, end = z.brk != null ? z.brk : b.length;
     let tested: number | null = null;
     for (let k = z.mv + 1; k < end; k++) if (d === 1 ? b[k][3] <= near : b[k][2] >= near) { tested = k; break; }
-    return { dir: d, far: z.xd, near, base: z.xb0, move: z.mv, broken: z.brk, tested, opp_n: z.opp,
+    return { dir: d, far: z.xd, near, base: z.xb0, move: z.mv, broken: z.brk, tested, opp_n: z.opp, base_n: z.mv - z.xb0, move_x: Math.round(z.mvr * 100) / 100, stay: z.stay,
       why: ([['opp', z.opp], ['line', z.line], ['ath', z.ath]] as [string, number | boolean][]).filter(w => w[1]).map(w => w[0]) };
   });
   const lines: ZmLine[] = [...segs, ...act].map((L, i) => ({ L, i })).sort((x, y) => x.L.ai - y.L.ai || x.i - y.i)

@@ -434,7 +434,8 @@ def ath_lines(b, start=0):
 def analyse(b: List, tf: str = '', ath_start: int = 0) -> Dict:
     """zones: dir (1 demand / -1 supply), far / near (prices), base (first base candle), move (move candle),
     broken (candle index or None), tested (first candle back at the near edge, or None), opp_n (opposite zones its
-    move removed), why (opp / line / ath). lines: sg (1 down / -1 up), a, pa (pivot 1), b, pb
+    move removed), base_n (basing candles), move_x (the move away in zone heights), stay (candles price stayed
+    away, 10 = 10+), why (opp / line / ath). lines: sg (1 down / -1 up), a, pa (pivot 1), b, pb
     (pivot 2), slope (per candle), start (candle that confirmed it), end (None = running), broken (True = a candle
     fully past it; False with an end = stopped by a newer line). ath: flat lines k (1 high / -1 low), a, b, p;
     ath_run: the current all-time high / low (no break yet)."""
@@ -448,7 +449,8 @@ def analyse(b: List, tf: str = '', ath_start: int = 0) -> Dict:
         d, near, end = z['dir'], z['xp'], (z['brk'] if z['brk'] is not None else len(b))
         tested = next((k for k in range(z['mv'] + 1, end) if (b[k][3] <= near if d == 1 else b[k][2] >= near)), None)
         zones.append({'dir': d, 'far': z['xd'], 'near': near, 'base': z['xb0'], 'move': z['mv'], 'broken': z['brk'],
-                      'tested': tested, 'opp_n': z['opp'],
+                      'tested': tested, 'opp_n': z['opp'], 'base_n': z['mv'] - z['xb0'], 'move_x': round(z['mvr'], 2),
+                      'stay': z['stay'],
                       'why': [w for w, f in (('opp', z['opp']), ('line', z['line']), ('ath', z['ath'])) if f]})
     lines = [{'sg': L['sg'], 'a': L['ai'], 'pa': L['ap'], 'b': L['bj'], 'pb': L['bp'], 'slope': L['sl'], 'start': L['start'],
               'end': L['end'], 'broken': bool(L['brk'])} for L in sorted(segs + act, key=lambda L: L['ai'])]

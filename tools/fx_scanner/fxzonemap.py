@@ -52,25 +52,28 @@ def events_of(sym: str, an, zm: Dict, nd: int) -> List[Dict]:
         N = len(b)
         if N < 40:
             continue
+        import zonemap as ZM
         lo = N - RECENT[tf]                              # candles lo .. N-1 are new
         lab = lambda i: b[i][0]                          # noqa: E731
         for z in res['zones']:
             zid = f"{sym}|{tf}|{z['dir']}|{lab(z['base'])}"
             side = 'demand' if z['dir'] > 0 else 'supply'
             near, far = _fmt(z['near'], nd), _fmt(z['far'], nd)
+            how = {'base_n': z.get('base_n', 1), 'move_x': z.get('move_x', 0), 'stay': z.get('stay', 0)}
             # a new zone: ZoneMap decides it within ~10 candles of its move (stay-away, move length): any standing
             # zone whose move is that recent is news the first time it shows (the state keeps it from repeating)
             if z['broken'] is None and z['move'] >= N - ZONE_NEW:
                 out.append({'kind': 'zone', 'id': zid, 'sym': sym, 'tf': tf, 'side': side, 'near': near, 'far': far,
-                            'why': z['why'], 'bar': lab(z['move'])})
+                            'why': z['why'], 'bar': lab(z['move']), 'fresh': z['tested'] is None, **how})
             t = z['tested']
             if t is not None and lo <= t < N and (z['broken'] is None or z['broken'] > t):
                 out.append({'kind': 'reach', 'id': zid, 'sym': sym, 'tf': tf, 'side': side, 'near': near, 'far': far,
-                            'why': z['why'], 'bar': lab(t), 'inside': z['broken'] is None})
+                            'why': z['why'], 'bar': lab(t), 'inside': z['broken'] is None, 'made': lab(z['move']), **how})
         for L in res['lines']:
             if L['broken'] and L['end'] is not None and lo <= L['end'] < N:
                 out.append({'kind': 'line', 'id': f"{sym}|{tf}|{L['sg']}|{lab(L['a'])}", 'sym': sym, 'tf': tf,
-                            'dir': 'down' if L['sg'] == 1 else 'up', 'since': lab(L['a']), 'bar': lab(L['end'])})
+                            'dir': 'down' if L['sg'] == 1 else 'up', 'since': lab(L['a']), 'p2': lab(L['b']),
+                            'at': _fmt(ZM.line_at(L, L['end']), nd), 'bar': lab(L['end'])})
         if tf in ATH_TFS:
             for x in res['ath']:
                 if lo <= x['b'] < N:
@@ -119,38 +122,96 @@ def _day(lbl: str) -> str:
         return lbl[:16]
 
 
-def item_line(x: Dict) -> str:
-    """One event in plain words."""
+OPP = {'demand': 'supply', 'supply': 'demand'}
+
+
+def _why(x: Dict) -> str:
+    """Why the zone qualifies, in the teaching's words (removed an opposing zone / a trend line / made an ATH or ATL)."""
+    hi = x['side'] == 'demand'
+    parts = []
+    for w in x.get('why') or []:
+        if w == 'opp':
+            parts.append(f"removed an opposing {OPP[x['side']]} zone")
+        elif w == 'line':
+            parts.append(f"removed the {'down' if hi else 'up'}trend line")
+        elif w == 'ath':
+            parts.append(f"made a new all-time {'high' if hi else 'low'}")
+    return ' and '.join([', '.join(parts[:-1]), parts[-1]] if len(parts) > 1 else parts)
+
+
+def _recipe(x: Dict) -> str:
+    """Basing, explosive move away, stay-away: what the zone is made of."""
+    n = int(x.get('base_n') or 1)
+    base = f"{n} basing candle{'s' if n > 1 else ''}"
+    mx = x.get('move_x') or 0
+    away = f'an explosive move away ({mx:.1f}x the zone)' if mx else 'an explosive move away'
+    st = int(x.get('stay') or 0)
+    stay = 'price stayed away 10+ candles' if st >= 10 else f'price stayed away {st} candles'
+    return f'{base}, {away}, {stay}'
+
+
+def item_card(x: Dict) -> str:
+    """One event as a short card, in the way the zones and lines are taught:
+        🟢 <b>Euro vs US dollar</b> (EURUSD) · 4H demand reached <code>1.0832 – 1.0850</code>
+        <blockquote>● First touch: the zone was fresh
+        ● Why it is a zone: 2 basing candles, an explosive move away (2.4x the zone), price stayed away 10+ candles
+        ● It qualifies: it removed an opposing supply zone
+        ● Broken by a wick past 1.0832</blockquote>"""
     import notify as SN
     tf = TF_WORD.get(x['tf'], x['tf'])
     e = SN.esc
-    if x['kind'] == 'reach':
-        mk = '🟢' if x['side'] == 'demand' else '🔴'
-        what = e(f"price reached the {tf} {x['side']} zone ") + SN.code(f"{x['near']} – {x['far']}")
-        if not x.get('inside'):
-            what += e(' (and went through it)')
-    elif x['kind'] == 'line':
-        mk = '📉' if x['dir'] == 'up' else '📈'
-        what = e(f"the {tf} {x['dir']} trend line (from {_day(x['since'])}) is broken")
-    elif x['kind'] == 'ath':
-        mk = '🚀' if x['hi'] else '🕳'
-        what = e(f"{tf} all-time {'high' if x['hi'] else 'low'} ") + SN.code(x['level']) + e(f" (from {_day(x['since'])}) is broken")
+    k = x['kind']
+    if k in ('reach', 'zone'):
+        dem = x['side'] == 'demand'
+        rng = SN.code(f"{x['near']} – {x['far']}")
+        why = _why(x)
+        if k == 'reach':
+            mk = '🟢' if dem else '🔴'
+            head = e(f"{tf} {x['side']} reached ") + rng
+            lines = ['● First touch: the zone was fresh' + (f" (made {_day(x['made'])})" if x.get('made') else '')]
+        else:
+            mk = '🟩' if dem else '🟥'
+            head = e(f"new {tf} {x['side']} zone ") + rng
+            lines = []
+        lines.append(f'● Why it is a zone: {_recipe(x)}')
+        if why:
+            lines.append(f'● It qualifies: it {why}')
+        if k == 'reach' and not x.get('inside'):
+            lines.append(f"● A wick went past {x['far']}: the zone is broken")
+        else:
+            lines.append(f"● {'Buyers' if dem else 'Sellers'} defend it; a wick past {x['far']} breaks it")
+    elif k == 'line':
+        up = x['dir'] == 'up'
+        mk = '📉' if up else '📈'
+        head = e(f"{tf} {x['dir']}trend line broken")
+        lines = [f"● A whole candle {'below' if up else 'above'} the line from {_day(x['since'])} (pivot to pivot, {_day(x['p2'])})",
+                 f"● {'Buyers' if up else 'Sellers'} lost their trend line at {x['at']}",
+                 f"● Next: a {'supply' if up else 'demand'} zone that removed this line qualifies; wait for a new "
+                 f"{'lower high' if up else 'higher low'} for the next line"]
     else:
-        mk = '🟩' if x['side'] == 'demand' else '🟥'
-        why = ', '.join(WHY_WORD[w] for w in x.get('why') or [] if w in WHY_WORD)
-        what = e(f"new {tf} {x['side']} zone ") + SN.code(f"{x['near']} – {x['far']}") + (e(f' · {why}') if why else '')
-    return f"{mk} {SN.title(x['sym'])} · {what}"
+        hi = x['hi']
+        mk = '🚀' if hi else '🕳'
+        head = e(f"new {tf} all-time {'high' if hi else 'low'} past ") + SN.code(x['level'])
+        lines = [f"● Price broke the all-time {'high' if hi else 'low'} from {_day(x['since'])}",
+                 f"● Every {'high' if hi else 'low'} price breaks {'above' if hi else 'below'} counts as an all-time {'high' if hi else 'low'}",
+                 f"● The {'demand' if hi else 'supply'} zone whose move made it qualifies"]
+    return f"{mk} {SN.title(x['sym'])} · {head}\n{SN.block(lines)}"
+
+
+def item_line(x: Dict) -> str:
+    """The card's first line only (compact lists)."""
+    return item_card(x).split('\n', 1)[0]
 
 
 def message(items: List[Dict]) -> str:
     import notify as SN
     head = f"<b>ZoneMap</b> · {len(items)} new" if len(items) > 1 else '<b>ZoneMap</b>'
     foot = SN.footer('Pepperstone', None, C.LOCAL_TZ)
-    shown = [item_line(x) for x in items]
+    shown = [item_card(x) for x in items]
     total = len(shown)
     while True:
         more = total - len(shown)
-        text = '\n'.join([head] + shown + ([f'+{more} more'] if more else [])) + '\n' + foot
+        text = '\n\n'.join([head] + shown + ([f'+{more} more'] if more else [])) + '\n' + foot
         if SN.u16(text) <= SN.SAFE or len(shown) <= 1:
             break
         shown = shown[:-1]
